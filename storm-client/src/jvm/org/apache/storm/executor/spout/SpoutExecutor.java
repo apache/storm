@@ -407,15 +407,18 @@ public class SpoutExecutor extends Executor {
                 LOG.info("SPOUT Failing {} : {} REASON: {}", tupleInfo.getRootId(), tupleInfo,
                         reason);
             }
+            boolean timedOut = TIMEOUT_REASON.equals(reason);
             Object traceContext = tupleInfo.getTraceContext();
             if (traceContext != null) {
-                TupleTracer.Outcome outcome = TIMEOUT_REASON.equals(reason) ? TupleTracer.Outcome.TIMEOUT : TupleTracer.Outcome.FAIL;
+                TupleTracer.Outcome outcome = timedOut ? TupleTracer.Outcome.TIMEOUT : TupleTracer.Outcome.FAIL;
                 long latencyMs = Time.deltaMs(tupleInfo.getTraceEmitTimeMs());
                 executor.getTupleTracer().spoutOutcome(taskId, traceContext, outcome, latencyMs);
             }
             spout.fail(tupleInfo.getMessageId());
-            new SpoutFailInfo(tupleInfo.getMessageId(), taskId, timeDelta).applyOn(taskData
-                    .getUserContext());
+            SpoutFailInfo.Reason failReason = timedOut
+                    ? SpoutFailInfo.Reason.TIMEOUT : SpoutFailInfo.Reason.FAIL;
+            new SpoutFailInfo(tupleInfo.getMessageId(), taskId, timeDelta, failReason,
+                    tupleInfo.getRootId()).applyOn(taskData.getUserContext());
             if (timeDelta != null) {
                 executor.getStats().spoutFailedTuple(tupleInfo.getStream());
                 taskData.getTaskMetrics().spoutFailedTuple(tupleInfo.getStream());

@@ -20,11 +20,25 @@ public class SpoutFailInfo {
     public Object messageId;
     public int spoutTaskId;
     public Long failLatencyMs; // null if it wasn't sampled
+    /** Why the tuple tree failed. Null if this info was created without a reason. */
+    public Reason reason;
+    /** The root id of the failed tuple tree. Zero if this info was created without one. */
+    public long rootId;
 
     public SpoutFailInfo(Object messageId, int spoutTaskId, Long failLatencyMs) {
+        this(messageId, spoutTaskId, failLatencyMs, null, 0);
+    }
+
+    /**
+     * Creates the info of a failed tuple tree with its reason and root id.
+     */
+    public SpoutFailInfo(Object messageId, int spoutTaskId, Long failLatencyMs, Reason reason,
+            long rootId) {
         this.messageId = messageId;
         this.spoutTaskId = spoutTaskId;
         this.failLatencyMs = failLatencyMs;
+        this.reason = reason;
+        this.rootId = rootId;
     }
 
     public void applyOn(TopologyContext topologyContext) {
@@ -32,5 +46,15 @@ public class SpoutFailInfo {
         for (int i = 0; i < hooks.size(); i++) {
             hooks.get(i).spoutFail(this);
         }
+    }
+
+    /**
+     * Why a spout tuple tree failed.
+     */
+    public enum Reason {
+        /** The tuple tree timed out (see {@code topology.message.timeout.secs}). */
+        TIMEOUT,
+        /** A bolt failed a tuple of the tree. */
+        FAIL
     }
 }
