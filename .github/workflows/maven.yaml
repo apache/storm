@@ -18,8 +18,20 @@ name: Java CI with Maven
 on:
   pull_request:
     branches: [ "master" ]
+    paths-ignore:
+      - 'docs/**'
+      - '**/*.md'
+      - 'dev-tools/rc/**'
+      - '.github/**'
+      - '!.github/workflows/maven.yaml'
   push:
     branches: [ "master" ]
+    paths-ignore:
+      - 'docs/**'
+      - '**/*.md'
+      - 'dev-tools/rc/**'
+      - '.github/**'
+      - '!.github/workflows/maven.yaml'
 
 jobs:
   # Compile once on JDK 25 and share artifacts with test jobs
