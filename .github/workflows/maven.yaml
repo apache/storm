@@ -48,7 +48,7 @@ jobs:
       - name: Ensure a clean state without storm artifacts
         run: rm -rf ~/.m2/repository/org/apache/storm
       - name: Build project (compile + install, skip tests)
-        run: /bin/bash ./dev-tools/gitact/gitact-install.sh `pwd`
+        run: /bin/bash ./dev-tools/gitact/gitact-install.sh "$(pwd)"
       - name: RAT license check
         run: |
           rm -f install.txt storm-shaded-deps/install-shade.txt
@@ -98,4 +98,4 @@ jobs:
         run: |
           export JDK_VERSION=${{ matrix.java }}
           export USER=github
-          /bin/bash ./dev-tools/gitact/gitact-test.sh `pwd` ${{ matrix.module }};
+          /bin/bash ./dev-tools/gitact/gitact-test.sh "$(pwd)" ${{ matrix.module }};

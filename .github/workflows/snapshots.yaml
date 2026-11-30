@@ -49,16 +49,17 @@ jobs:
         name: Extract project version
         shell: bash
         run: |
+          # shellcheck disable=SC2016
           VERSION=$(mvn exec:exec -Dexec.executable='echo' -Dexec.args='${project.version}' --non-recursive -q)
           if [[ "$VERSION" == *"SNAPSHOT"* ]]; then
-             echo "snapshot=SNAPSHOT" >> $GITHUB_OUTPUT
+             echo "snapshot=SNAPSHOT" >> "$GITHUB_OUTPUT"
           fi
       - name: Ensure a clean state without storm artifacts
         if: steps.extract_version.outputs.snapshot == 'SNAPSHOT'
         run: rm -rf ~/.m2/repository/org/apache/storm
       - name: Set up project dependencies
         if: steps.extract_version.outputs.snapshot == 'SNAPSHOT'
-        run: /bin/bash ./dev-tools/gitact/gitact-install.sh `pwd`
+        run: /bin/bash ./dev-tools/gitact/gitact-install.sh "$(pwd)"
       - name: Deploy Maven snapshots
         if: steps.extract_version.outputs.snapshot == 'SNAPSHOT'
         env:
