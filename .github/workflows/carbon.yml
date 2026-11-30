@@ -16,8 +16,9 @@ jobs:
       - uses: actions/checkout@v7
       - name: Aspen - GitHub Actions Carbon Estimator
         id: aspen
-        uses: DigitalPebble/aspen@v1
+      - uses: DigitalPebble/aspen@33136befd440058415d657702454a1c3b5d725bb # v1.4.1
         with:
+            version: v1.4.1
             publish_badge: true
       - uses: actions/upload-artifact@v7
         with:
