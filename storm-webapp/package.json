@@ -12,7 +12,7 @@
     "test:e2e": "start-server-and-test test:server http://localhost:3088 cypress:run"
   },
   "dependencies": {
-    "bootstrap": "5.3.8",
+    "bootstrap": "5.3.9",
     "cytoscape": "3.34.4",
     "cytoscape-dagre": "4.0.1",
     "dagre": "0.8.5",
