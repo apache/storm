@@ -21,7 +21,7 @@
     "datatables.net-dt": "3.1.4",
     "domurl": "2.3.4",
     "esprima": "4.0.1",
-    "jquery": "4.0.0",
+    "jquery": "4.1.0",
     "jquery-blockui": "2.7.0",
     "js-cookie": "3.0.8",
     "js-yaml": "5.5.0",
