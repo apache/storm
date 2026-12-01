@@ -16,7 +16,7 @@
     "cytoscape": "3.35.0",
     "cytoscape-dagre": "4.1.0",
     "dagre": "0.8.5",
-    "datatables.net": "3.1.4",
+    "datatables.net": "3.1.6",
     "datatables.net-bs5": "3.1.6",
     "datatables.net-dt": "3.1.6",
     "domurl": "2.3.4",
