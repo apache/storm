@@ -156,7 +156,7 @@
         <skipITs>true</skipITs>
 
         <maven-resolver.version>2.0.24</maven-resolver.version>
-        <maven.version>3.10.0</maven.version>
+        <maven.version>3.10.2</maven.version>
         <jersey.version>3.1.11</jersey.version>
         <dropwizard.version>5.0.2</dropwizard.version>
         <j2html.version>1.6.0</j2html.version>
