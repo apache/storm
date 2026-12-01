@@ -174,7 +174,7 @@
         <provided.scope>provided</provided.scope>
         <asm.version>9.11.1</asm.version>
         <error_prone_annotations.version>2.53.0</error_prone_annotations.version>
-        <bouncycastle.version>1.86</bouncycastle.version>
+        <bouncycastle.version>1.87</bouncycastle.version>
     </properties>
 
     <modules>
