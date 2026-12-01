@@ -77,7 +77,7 @@
         <!-- Used by both the checkstyle check and checkstyle-autofix.groovy. If you change this, you should
         also update the storm_checkstyle.xml file to be based on the google_checks.xml from the version
         of checkstyle you are choosing. -->
-        <checkstyle.version>14.3.0</checkstyle.version>
+        <checkstyle.version>14.4.0</checkstyle.version>
         <!-- check-unshaded-imports runs only in modules that set this to validate and set unshaded.illegalPkgs. -->
         <unshaded.check.phase>none</unshaded.check.phase>
         <maven.javadoc.failOnError>false</maven.javadoc.failOnError>
