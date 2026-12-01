@@ -143,7 +143,7 @@
         <awaitility.version>4.4.0</awaitility.version>
         <hdrhistogram.version>2.2.2</hdrhistogram.version>
         <hamcrest.version>3.0</hamcrest.version>
-        <jedis.version>8.0.2</jedis.version>
+        <jedis.version>8.1.0</jedis.version>
         <activemq.version>6.4.0</activemq.version>
         <commons-logging.version>1.4.0</commons-logging.version>
 
