@@ -14,7 +14,7 @@
   "dependencies": {
     "bootstrap": "5.3.9",
     "cytoscape": "3.34.4",
-    "cytoscape-dagre": "4.0.1",
+    "cytoscape-dagre": "4.1.0",
     "dagre": "0.8.5",
     "datatables.net": "3.1.4",
     "datatables.net-bs5": "3.1.4",
