@@ -29,11 +29,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - name: Aspen - GitHub Actions Carbon Estimator
+      - name: Aspen - GitHub Actions Footprints Estimator
         id: aspen
-        uses: DigitalPebble/aspen@33136befd440058415d657702454a1c3b5d725bb # v1.4.1
+        uses: DigitalPebble/aspen@97802426c1d7d84f673d25ad63fc8af912b44c2a # v1.5.0
         with:
-          version: v1.4.1
           publish_badge: true
       - uses: actions/upload-artifact@v7
         with:
