@@ -146,10 +146,13 @@ and only votes from the Storm PMC are binding. Staging and publishing through SV
    Nexus UI under **Staging Repositories** at https://repository.apache.org/#stagingRepositories. You will need this
    ID in the vote email template.
 
-4. <a id="rc-checkout-tag"></a>Checkout to the git tag that was published by [the Maven release](#rc-maven-release) above, e.g. `git checkout tags/v2.8.1 -b v2.8.1`.
-   Then build and package the distributions:
+4. <a id="rc-checkout-tag"></a>Create a clean worktree of the git tag that was published by [the Maven release](#rc-maven-release) above, e.g.
+   `git worktree add ../storm-v2.8.1 v2.8.1`, and build the distributions there. Do not build them in your usual working copy: the source
+   distribution packs every file of the tree that its assembly does not exclude, so untracked files would end up in it, and the files
+   would differ from the ones staged in Nexus (see [Reproducible builds](#reproducible-builds)).
 
    ```bash
+   cd ../storm-v2.8.1
    mvn clean install -DskipTests -P dist
    cd storm-dist/binary && mvn package && cd ../..
    cd storm-dist/source && mvn package && cd ../..
@@ -313,6 +316,32 @@ and only votes from the Storm PMC are binding. Staging and publishing through SV
     Thanks!
     [Release Manager Name]
     ```
+
+<a id="reproducible-builds"></a>
+## Reproducible builds
+
+The build is [reproducible](https://maven.apache.org/guides/mini/guide-reproducible-builds.html): two builds of the same commit
+give the same files, byte for byte, including the binary and source distributions. `project.build.outputTimestamp` in the root
+`pom.xml` fixes the timestamps, and `mvn release:prepare` updates it. Use the same major version of the JDK as the first build;
+it is recorded in the `Build-Jdk-Spec` entry of the jar manifests. The `Reproducible builds` GitHub workflow checks every change.
+
+To check a build against a first one of the same commit:
+
+```bash
+mvn clean install -DskipTests -Dgpg.skip -P dist,externals,examples
+mvn clean verify artifact:compare -DskipTests -Dgpg.skip -P dist,externals,examples
+```
+
+To check a release candidate, build its tag and compare with the artifacts in the Nexus staging repository:
+
+```bash
+mvn clean verify artifact:compare -DskipTests -Dgpg.skip -P dist,externals,examples \
+  -Dreference.repo=https://repository.apache.org/content/repositories/orgapachestorm-1234
+```
+
+The source distribution (`storm-dist/source`) is only built when Maven runs in its directory, so neither `mvn release:perform` nor
+`artifact:compare` covers it. Build it in a clean checkout of the tag with `cd storm-dist/source && mvn package` and compare its SHA-512
+checksum with the one of the release candidate.
 
 ## Storm lite distribution
 

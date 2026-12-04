@@ -69,6 +69,9 @@
 
     <properties>
         <javaVersion>25</javaVersion>
+        <!-- Reproducible builds, see https://maven.apache.org/guides/mini/guide-reproducible-builds.html.
+             maven-release-plugin updates this timestamp on release. -->
+        <project.build.outputTimestamp>2026-12-03T13:51:10Z</project.build.outputTimestamp>
         <!-- checkstyle auto-fix tooling (run on demand, see storm-checkstyle/README.md) -->
         <rewrite-maven-plugin.version>6.46.1</rewrite-maven-plugin.version>
         <rewrite-static-analysis.version>2.41.1</rewrite-static-analysis.version>
