@@ -9,6 +9,22 @@ Storm provides hooks with which you can insert custom code to run on any number 
 1. In the open method of your spout or prepare method of your bolt using the [TopologyContext](https://javadoc.io/doc/org.apache.storm/storm-client/3.0.0/org/apache/storm/task/TopologyContext.html#addTaskHook) method.
 2. Through the Storm configuration using the ["topology.auto.task.hooks"](https://javadoc.io/doc/org.apache.storm/storm-client/3.0.0/org/apache/storm/Config.html#TOPOLOGY_AUTO_TASK_HOOKS) config. These hooks are automatically registered in every spout or bolt, and are useful for doing things like integrating with a custom monitoring system.
 
+### Telling a timeout from a failed tuple
+The `SpoutFailInfo` passed to `spoutFail` has a `reason` field: `TIMEOUT` when the tuple tree timed out, `FAIL` when a bolt failed one of its tuples. Its `rootId` field is the root id of the tuple tree. The hook is called on the spout's executor thread, after `ISpout.fail`. For example, a hook that logs the message ids that time out:
+
+```java
+public class TimeoutLoggingHook extends BaseTaskHook {
+    private static final Logger LOG = LoggerFactory.getLogger(TimeoutLoggingHook.class);
+
+    @Override
+    public void spoutFail(SpoutFailInfo info) {
+        if (info.reason == SpoutFailInfo.Reason.TIMEOUT) {
+            LOG.info("Timed out: {} (root id {})", info.messageId, info.rootId);
+        }
+    }
+}
+```
+
 ## Worker hooks
 Storm also provides worker-level hooks that are called during worker startup, before any bolts or spouts are prepared/opened. You can create such a hook by extending [BaseWorkerHook](https://javadoc.io/doc/org.apache.storm/storm-client/3.0.0/org/apache/storm/hooks/BaseWorkerHook) (an implementation of [IWorkerHook](https://javadoc.io/doc/org.apache.storm/storm-client/3.0.0/org/apache/storm/hooks/IWorkerHook.html)) and overriding the methods you want to implement. You can register your hook via `TopologyBuilder.addWorkerHook`.  
 The `IWorkerHook#start(Map, WorkerUserContext)` lifecycle method exposes [WorkerUserContext](https://javadoc.io/doc/org.apache.storm/storm-client/3.0.0/org/apache/storm/hooks/IWorkerHook.html) which provides a way to set application-level common resources via `setResource(String, Object)` method. This resource can then be retrieved by tasks, both spouts (via `open(Map, TopologyContext, SpoutOutputCollector`) and bolts (via `prepare(Map, TopologyContext, OutputCollector`), by calling `TopologyContext#getResource(String)`.
