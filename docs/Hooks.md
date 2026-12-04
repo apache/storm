@@ -25,6 +25,23 @@ public class TimeoutLoggingHook extends BaseTaskHook {
 }
 ```
 
+A similar hook ships as `org.apache.storm.hooks.TimeoutLoggingHook`. Enable it per topology:
+
+```java
+conf.put(Config.TOPOLOGY_AUTO_TASK_HOOKS, List.of("org.apache.storm.hooks.TimeoutLoggingHook"));
+```
+
+or for all topologies in the supervisors' `storm.yaml`:
+
+```yaml
+topology.auto.task.hooks:
+  - "org.apache.storm.hooks.TimeoutLoggingHook"
+```
+
+The topology value replaces the `storm.yaml` one, it is not merged.
+
+Line breaks and control characters in the message id are escaped as `\uXXXX`. Expect one line per timeout; to silence it, set its logger to WARN.
+
 ## Worker hooks
 Storm also provides worker-level hooks that are called during worker startup, before any bolts or spouts are prepared/opened. You can create such a hook by extending [BaseWorkerHook](https://javadoc.io/doc/org.apache.storm/storm-client/3.0.0/org/apache/storm/hooks/BaseWorkerHook) (an implementation of [IWorkerHook](https://javadoc.io/doc/org.apache.storm/storm-client/3.0.0/org/apache/storm/hooks/IWorkerHook.html)) and overriding the methods you want to implement. You can register your hook via `TopologyBuilder.addWorkerHook`.  
 The `IWorkerHook#start(Map, WorkerUserContext)` lifecycle method exposes [WorkerUserContext](https://javadoc.io/doc/org.apache.storm/storm-client/3.0.0/org/apache/storm/hooks/IWorkerHook.html) which provides a way to set application-level common resources via `setResource(String, Object)` method. This resource can then be retrieved by tasks, both spouts (via `open(Map, TopologyContext, SpoutOutputCollector`) and bolts (via `prepare(Map, TopologyContext, OutputCollector`), by calling `TopologyContext#getResource(String)`.
