@@ -269,6 +269,8 @@
                                 </artifactItem>
                             </artifactItems>
                             <outputDirectory>${project.build.directory}/test-classes</outputDirectory>
+                            <!-- only the scripts: the META-INF files of the three jars would replace the ones of storm-client -->
+                            <includes>resources/**</includes>
                         </configuration>
                     </execution>
                 </executions>
