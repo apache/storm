@@ -1,1 +1,1 @@
-{"aspen_version":"1.5.0","co2eq_g":1260.698,"color":"c0c0c0","energy_wh":3282.706,"label":"CI CO2eq (30d)","message":"1.26 kgCO2e","minutes":14739.0,"period":"30d","schemaVersion":1,"source":"jobs","water_cooling_l":1.116,"water_electricity_l":11.746}
+{"aspen_version":"1.5.0","co2eq_g":1229.309,"color":"c0c0c0","energy_wh":3200.961,"label":"CI CO2eq (30d)","message":"1.23 kgCO2e","minutes":14372.0,"period":"30d","schemaVersion":1,"source":"jobs","water_cooling_l":1.088,"water_electricity_l":11.453}
