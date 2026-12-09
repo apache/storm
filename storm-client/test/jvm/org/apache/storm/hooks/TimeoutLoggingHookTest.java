@@ -19,6 +19,7 @@ import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.Consumer;
 import org.apache.logging.log4j.Level;
 import org.apache.logging.log4j.core.Appender;
 import org.apache.logging.log4j.core.LogEvent;
@@ -27,12 +28,15 @@ import org.apache.logging.log4j.core.appender.AbstractAppender;
 import org.apache.logging.log4j.core.config.LoggerConfig;
 import org.apache.logging.log4j.core.config.Property;
 import org.apache.storm.hooks.info.SpoutFailInfo;
+import org.apache.storm.utils.Time;
+import org.apache.storm.utils.Time.SimulatedTime;
 import org.junit.jupiter.api.Test;
 
 public class TimeoutLoggingHookTest {
+    private static final int TASK = 1;
 
     @Test
-    public void testLogsTimedOutMessageIdAndRootId() {
+    public void testLogsTimedOutMessageIdRootIdAndTask() {
         Object kafkaLikeId = new Object() {
             @Override
             public String toString() {
@@ -42,11 +46,11 @@ public class TimeoutLoggingHookTest {
 
         List<String> lines = linesLoggedFor(
             timedOut("https://example.org/a?b=c", 7L),
-            timedOut(kafkaLikeId, -8L));
+            new SpoutFailInfo(kafkaLikeId, 5, null, SpoutFailInfo.Reason.TIMEOUT, -8L));
 
         assertEquals(List.of(
-            "Timed out: https://example.org/a?b=c (root id 7)",
-            "Timed out: {topic-partition=pages-3, offset=42} (root id -8)"), lines);
+            "Timed out: https://example.org/a?b=c (root id 7, task 1)",
+            "Timed out: {topic-partition=pages-3, offset=42} (root id -8, task 5)"), lines);
     }
 
     @Test
@@ -59,14 +63,74 @@ public class TimeoutLoggingHookTest {
     }
 
     @Test
-    public void testEscapesControlCharacters() {
+    public void testLogsTenIdsPerWindowAndCountsTheRest() {
+        AtomicInteger toStringCalls = new AtomicInteger();
+        List<String> lines;
+        try (SimulatedTime ignored = new SimulatedTime()) {
+            lines = linesLoggedWithLoggerAt(Level.INFO, hook -> {
+                Time.advanceTimeNanos(1); // the first window starts at the first timeout
+                for (int i = 0; i < 13; i++) {
+                    hook.spoutFail(timedOut(new CountingId("first-" + i, toStringCalls), i));
+                }
+                Time.advanceTimeNanos(TimeoutLoggingHook.WINDOW_NANOS - 1);
+                hook.spoutFail(timedOut(new CountingId("first-13", toStringCalls), 13L));
+                Time.advanceTimeNanos(1);
+                for (int i = 0; i < 12; i++) {
+                    hook.spoutFail(timedOut(new CountingId("second-" + i, toStringCalls), i));
+                }
+                Time.advanceTimeNanos(TimeoutLoggingHook.WINDOW_NANOS);
+                hook.spoutFail(timedOut(new CountingId("third-0", toStringCalls), 0L));
+            });
+        }
+
+        String notice = "Timed out: more than 10 in one second on task 1, the rest are not logged";
+        List<String> expected = new ArrayList<>();
+        for (int i = 0; i < 10; i++) {
+            expected.add(line("first-" + i, i));
+        }
+        expected.add(notice);
+        expected.add("Timed out: 4 more on task 1 were not logged");
+        for (int i = 0; i < 10; i++) {
+            expected.add(line("second-" + i, i));
+        }
+        expected.add(notice);
+        expected.add("Timed out: 2 more on task 1 were not logged");
+        expected.add(line("third-0", 0L));
+        assertEquals(expected, lines);
+        assertEquals(21, toStringCalls.get());
+    }
+
+    @Test
+    public void testEscapesMessageId() {
         List<String> lines = linesLoggedFor(
             timedOut("a\nb\r\tc\u0000d\u0085e\u2028f\u2029g", 7L),
-            timedOut("caffè C:\\dir 日本", 8L));
+            timedOut("caffè C:\\dir 日本", 8L),
+            timedOut("\\u000a", 9L),
+            timedOut("a\u202Eb\u200Dc", 10L),
+            timedOut("a\uDB40\uDC01b", 11L)); // U+E0001 LANGUAGE TAG
 
         assertEquals(List.of(
-            "Timed out: a\\u000ab\\u000d\\u0009c\\u0000d\\u0085e\\u2028f\\u2029g (root id 7)",
-            "Timed out: caffè C:\\dir 日本 (root id 8)"), lines);
+            line("a\\u000ab\\u000d\\u0009c\\u0000d\\u0085e\\u2028f\\u2029g", 7L),
+            line("caffè C:\\\\dir 日本", 8L),
+            line("\\\\u000a", 9L),
+            line("a\\u202eb\\u200dc", 10L),
+            line("a\\udb40\\udc01b", 11L)), lines);
+    }
+
+    @Test
+    public void testCutsLongIds() {
+        int max = TimeoutLoggingHook.MAX_ID_LENGTH;
+        List<String> lines = linesLoggedFor(
+            timedOut("a".repeat(max), 7L),
+            timedOut("a".repeat(max + 1), 8L),
+            timedOut("a".repeat(max - 4) + "\nbbbb", 9L),
+            timedOut("a".repeat(max - 4) + "\uD83D\uDE00bbbb", 10L)); // U+1F600
+
+        assertEquals(List.of(
+            line("a".repeat(max), 7L),
+            line("a".repeat(max - 3) + "...", 8L),
+            line("a".repeat(max - 4) + "...", 9L),
+            line("a".repeat(max - 4) + "...", 10L)), lines);
     }
 
     @Test
@@ -77,45 +141,51 @@ public class TimeoutLoggingHookTest {
             timedOut(new ThrowingId(new StackOverflowError()), 8L),
             timedOut(new NullId(), 9L));
 
+        String throwingId = "<toString() of " + ThrowingId.class.getName() + " failed>";
         assertEquals(List.of(
-            "Timed out: <toString() of " + ThrowingId.class.getName() + " failed> (root id 6)",
-            "Timed out: <toString() of " + ThrowingId.class.getName() + " failed> (root id 7)",
-            "Timed out: <toString() of " + ThrowingId.class.getName() + " failed> (root id 8)",
-            "Timed out: <toString() of " + NullId.class.getName() + " failed> (root id 9)"), lines);
+            line(throwingId, 6L),
+            line(throwingId, 7L),
+            line(throwingId, 8L),
+            line("<toString() of " + NullId.class.getName() + " failed>", 9L)), lines);
     }
 
     @Test
-    public void testOutOfMemoryIsNotSwallowed() {
+    public void testVirtualMachineErrorsAreNotSwallowed() {
         assertThrows(OutOfMemoryError.class,
             () -> linesLoggedFor(timedOut(new ThrowingId(new OutOfMemoryError()), 7L)));
+        assertThrows(InternalError.class,
+            () -> linesLoggedFor(timedOut(new ThrowingId(new InternalError()), 8L)));
     }
 
     @Test
     public void testNoToStringWhenInfoIsDisabled() {
         AtomicInteger calls = new AtomicInteger();
-        Object countingId = new Object() {
-            @Override
-            public String toString() {
-                calls.incrementAndGet();
-                return "counted";
-            }
-        };
 
-        List<String> lines = linesLoggedWithLoggerAt(Level.WARN, timedOut(countingId, 7L));
+        List<String> lines = linesLoggedWithLoggerAt(Level.WARN,
+            hook -> hook.spoutFail(timedOut(new CountingId("counted", calls), 7L)));
 
         assertEquals(List.of(), lines);
         assertEquals(0, calls.get());
     }
 
     private static SpoutFailInfo timedOut(Object messageId, long rootId) {
-        return new SpoutFailInfo(messageId, 1, null, SpoutFailInfo.Reason.TIMEOUT, rootId);
+        return new SpoutFailInfo(messageId, TASK, null, SpoutFailInfo.Reason.TIMEOUT, rootId);
+    }
+
+    private static String line(String id, long rootId) {
+        return "Timed out: " + id + " (root id " + rootId + ", task " + TASK + ")";
     }
 
     private static List<String> linesLoggedFor(SpoutFailInfo... infos) {
-        return linesLoggedWithLoggerAt(Level.INFO, infos);
+        return linesLoggedWithLoggerAt(Level.INFO, hook -> {
+            for (SpoutFailInfo info : infos) {
+                hook.spoutFail(info);
+            }
+        });
     }
 
-    private static List<String> linesLoggedWithLoggerAt(Level level, SpoutFailInfo... infos) {
+    private static List<String> linesLoggedWithLoggerAt(Level level,
+                                                        Consumer<TimeoutLoggingHook> action) {
         List<String> lines = new ArrayList<>();
         String loggerName = TimeoutLoggingHook.class.getName();
         LoggerContext logContext = LoggerContext.getContext(false);
@@ -131,16 +201,29 @@ public class TimeoutLoggingHookTest {
         logContext.getConfiguration().addLogger(loggerName, loggerConfig);
         logContext.updateLoggers();
         try {
-            TimeoutLoggingHook hook = new TimeoutLoggingHook();
-            for (SpoutFailInfo info : infos) {
-                hook.spoutFail(info);
-            }
+            action.accept(new TimeoutLoggingHook());
         } finally {
             logContext.getConfiguration().removeLogger(loggerName);
             logContext.updateLoggers();
             appender.stop();
         }
         return lines;
+    }
+
+    private static class CountingId {
+        private final String text;
+        private final AtomicInteger calls;
+
+        CountingId(String text, AtomicInteger calls) {
+            this.text = text;
+            this.calls = calls;
+        }
+
+        @Override
+        public String toString() {
+            calls.incrementAndGet();
+            return text;
+        }
     }
 
     private static class ThrowingId {
