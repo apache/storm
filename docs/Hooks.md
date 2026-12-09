@@ -13,8 +13,8 @@ Storm provides hooks with which you can insert custom code to run on any number 
 The `SpoutFailInfo` passed to `spoutFail` has a `reason` field: `TIMEOUT` when the tuple tree timed out, `FAIL` when a bolt failed one of its tuples. Its `rootId` field is the root id of the tuple tree. The hook is called on the spout's executor thread, after `ISpout.fail`. For example, a hook that logs the message ids that time out:
 
 ```java
-public class TimeoutLoggingHook extends BaseTaskHook {
-    private static final Logger LOG = LoggerFactory.getLogger(TimeoutLoggingHook.class);
+public class MyTimeoutLoggingHook extends BaseTaskHook {
+    private static final Logger LOG = LoggerFactory.getLogger(MyTimeoutLoggingHook.class);
 
     @Override
     public void spoutFail(SpoutFailInfo info) {
@@ -24,6 +24,25 @@ public class TimeoutLoggingHook extends BaseTaskHook {
     }
 }
 ```
+
+A similar hook ships as `org.apache.storm.hooks.TimeoutLoggingHook`. Enable it per topology:
+
+```java
+conf.put(Config.TOPOLOGY_AUTO_TASK_HOOKS, List.of("org.apache.storm.hooks.TimeoutLoggingHook"));
+```
+
+or for all topologies in the supervisors' `storm.yaml`:
+
+```yaml
+topology.auto.task.hooks:
+  - "org.apache.storm.hooks.TimeoutLoggingHook"
+```
+
+The topology value replaces the `storm.yaml` one, it is not merged.
+
+The hook logs the message id, the root id and the spout task id. For each task it logs at most 10 message ids in a one-second window, which starts at a timeout. Past that it writes one line saying that the rest are not logged. Their count is written at the task's next timeout after that window, if one comes. During a burst, a message id that is missing from the log may still have timed out. To silence the hook, set its logger to WARN.
+
+Line breaks, control characters and format characters in the message id are escaped as `\uXXXX`, and a backslash as `\\`. A message id that takes more than 2048 characters once escaped is cut and ends in `...`. Before enabling the hook, check that the ids hold nothing sensitive, such as a token in a URL.
 
 ## Worker hooks
 Storm also provides worker-level hooks that are called during worker startup, before any bolts or spouts are prepared/opened. You can create such a hook by extending [BaseWorkerHook](https://javadoc.io/doc/org.apache.storm/storm-client/3.0.0/org/apache/storm/hooks/BaseWorkerHook) (an implementation of [IWorkerHook](https://javadoc.io/doc/org.apache.storm/storm-client/3.0.0/org/apache/storm/hooks/IWorkerHook.html)) and overriding the methods you want to implement. You can register your hook via `TopologyBuilder.addWorkerHook`.  
