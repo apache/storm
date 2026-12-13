@@ -38,6 +38,8 @@
                 <exclude>**/.lien.*/**</exclude>
                 <exclude>**/node_modules/**</exclude>
                 <exclude>**/node/**</exclude>
+                <!-- written into the module directory by maven-shade-plugin during a build -->
+                <exclude>**/dependency-reduced-pom.xml</exclude>
             </excludes>
         </fileSet>
         <fileSet>

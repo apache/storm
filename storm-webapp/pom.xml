@@ -37,8 +37,9 @@
              maven-resources-plugin for bundle cache-busting. Also passed to
              webpack (see frontend-maven-plugin configuration below) so the
              PACKAGE_TIMESTAMP baked into the JS bundle matches the token
-             served in the HTML pages. -->
-        <packageTimestamp>${maven.build.timestamp}</packageTimestamp>
+             served in the HTML pages. Uses the reproducible build timestamp,
+             which changes with every release, not the wall clock time. -->
+        <packageTimestamp>${project.build.outputTimestamp}</packageTimestamp>
     </properties>
 
     <dependencies>
@@ -214,7 +215,7 @@
                         <configuration>
                             <arguments>webpack --mode production</arguments>
                             <environmentVariables>
-                                <PACKAGE_TIMESTAMP>${maven.build.timestamp}</PACKAGE_TIMESTAMP>
+                                <PACKAGE_TIMESTAMP>${packageTimestamp}</PACKAGE_TIMESTAMP>
                             </environmentVariables>
                         </configuration>
                     </execution>
