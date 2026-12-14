@@ -26,6 +26,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.fail;
+import static org.junit.jupiter.api.Assumptions.assumeFalse;
 
 import java.io.BufferedReader;
 import java.io.File;
@@ -33,6 +34,7 @@ import java.io.IOException;
 import java.io.InputStreamReader;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
@@ -42,13 +44,16 @@ import java.util.Collection;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.stream.Stream;
 import java.util.zip.ZipFile;
+import org.apache.commons.io.FileUtils;
 import org.apache.commons.lang3.RandomStringUtils;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.storm.shade.org.apache.commons.lang3.builder.ToStringBuilder;
 import org.apache.storm.shade.org.apache.commons.lang3.builder.ToStringStyle;
 import org.apache.storm.testing.TmpPath;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -417,5 +422,31 @@ public class ServerUtilsTest {
             () -> ServerUtils.resolveTopologyConfSuppliedName(baseDir, new File("etc", "passwd").getAbsolutePath()));
         assertThrows(IOException.class, () -> ServerUtils.resolveTopologyConfSuppliedName(baseDir, ""));
         assertThrows(IOException.class, () -> ServerUtils.resolveTopologyConfSuppliedName(baseDir, null));
+    }
+
+    @Test
+    public void testUnTarWithWhitespaceInFileName(@TempDir Path tmp) throws Exception {
+        assumeFalse(Utils.isOnWindows(), "Native tar is not used on Windows");
+        //blob keys may contain spaces and tabs; the archive name must not be split into extra tar arguments
+        String[] names = {"_tmp_my blob.tar", "_tmp_blob -C \t--remove-files.tar", "_tmp_my blob.tar.gz"};
+        for (String name : names) {
+            Path src = Files.createDirectories(tmp.resolve("src"));
+            Files.write(src.resolve("data.txt"), "hello".getBytes(StandardCharsets.UTF_8));
+            Path archive = tmp.resolve(name);
+            Process p = new ProcessBuilder("tar", name.endsWith("gz") ? "-czf" : "-cf",
+                archive.toString(), "-C", src.toString(), "data.txt").inheritIO().start();
+            assertEquals(0, p.waitFor());
+
+            Path out = tmp.resolve("out");
+            ServerUtils.unTar(archive.toFile(), out.toFile(), false);
+
+            assertEquals("hello", new String(Files.readAllBytes(out.resolve("data.txt")), StandardCharsets.UTF_8));
+            assertTrue(Files.exists(archive), "archive must be left untouched: " + name);
+            try (Stream<Path> files = Files.list(out)) {
+                assertEquals(1, files.count(), "unexpected files extracted for " + name);
+            }
+            FileUtils.deleteDirectory(src.toFile());
+            FileUtils.deleteDirectory(out.toFile());
+        }
     }
 }
