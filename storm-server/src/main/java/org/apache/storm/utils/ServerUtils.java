@@ -437,24 +437,11 @@ public class ServerUtils {
 
     private static void unTarUsingTar(File inFile, File untarDir,
                                       boolean gzipped) throws IOException {
-        StringBuffer untarCommand = new StringBuffer();
-        if (gzipped) {
-            untarCommand.append(" gzip -dc '");
-            untarCommand.append(inFile.toString());
-            untarCommand.append("' | (");
-        }
-        untarCommand.append("cd '");
-        untarCommand.append(untarDir.toString());
-        untarCommand.append("' ; ");
-        untarCommand.append("tar -xf ");
-
-        if (gzipped) {
-            untarCommand.append(" -)");
-        } else {
-            untarCommand.append(inFile.toString());
-        }
-        String[] shellCmd = { "bash", "-c", untarCommand.toString() };
-        ShellUtils.ShellCommandExecutor shexec = new ShellUtils.ShellCommandExecutor(shellCmd);
+        String[] tarCmd = {
+            "tar", gzipped ? "-xzf" : "-xf", inFile.getAbsolutePath(),
+            "-C", untarDir.getAbsolutePath()
+        };
+        ShellUtils.ShellCommandExecutor shexec = new ShellUtils.ShellCommandExecutor(tarCmd);
         shexec.execute();
         int exitcode = shexec.getExitCode();
         if (exitcode != 0) {
