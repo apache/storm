@@ -521,7 +521,7 @@ public class TestConfigValidate {
 
         ex = assertThrows(IllegalArgumentException.class,
             () -> new NotNullValidator().validateField("test", null));
-        assertEquals("Field test cannot be null! Actual value: null", ex.getMessage());
+        assertEquals("Field test must not be null", ex.getMessage());
     }
 
     @Test

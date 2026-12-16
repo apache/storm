@@ -315,8 +315,7 @@ public class ConfigValidation {
         @Override
         public void validateField(String name, Object o) {
             if (o == null) {
-                throw new IllegalArgumentException("Field " + name
-                        + " cannot be null! Actual value: " + o);
+                throw new IllegalArgumentException("Field " + name + " must not be null");
             }
         }
     }
