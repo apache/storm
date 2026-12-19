@@ -1262,6 +1262,10 @@ public class Nimbus implements Iface, Shutdownable, DaemonCommon {
             LOG.warn("storm.metrics.reporters was removed and is ignored; "
                 + "use topology.metrics.reporters instead");
         }
+        if (mergedConf.containsKey("topology.spread.components")) {
+            LOG.warn("topology.spread.components was removed and is ignored; "
+                + "use maxNodeCoLocationCnt: 1 in topology.ras.constraints instead");
+        }
 
         // add any system metrics reporters to the topology metrics reporters
         if (conf.containsKey(Config.STORM_TOPOLOGY_METRICS_SYSTEM_REPORTERS)) {

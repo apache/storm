@@ -12,11 +12,14 @@
 
 package org.apache.storm.hdfs.spout;
 
+import java.util.Arrays;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.Map;
 import org.apache.storm.validation.ConfigValidation;
 import org.junit.jupiter.api.Test;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.fail;
 
 public class ConfigsTest {
@@ -44,5 +47,17 @@ public class ConfigsTest {
     @Test
     public void testBad() {
         verifyBad(Configs.DEFAULT_HDFS_CONFIG_KEY, 100);
+    }
+
+    @Test
+    public void testRemovedKeysAreReported() {
+        Map<String, Object> conf = new HashMap<>();
+        conf.put(Configs.DEFAULT_HDFS_CONFIG_KEY, new HashMap<String, String>());
+        assertEquals(Collections.emptyList(), HdfsSpout.warnOnRemovedConfigKeys(conf));
+
+        conf.put("hdfsspout.source.dir", "/input/source");
+        conf.put("hdfsspout.commit.count", 100);
+        assertEquals(Arrays.asList("hdfsspout.source.dir", "hdfsspout.commit.count"),
+            HdfsSpout.warnOnRemovedConfigKeys(conf));
     }
 }

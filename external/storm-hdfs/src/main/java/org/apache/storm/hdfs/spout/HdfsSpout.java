@@ -15,8 +15,10 @@ package org.apache.storm.hdfs.spout;
 import java.io.IOException;
 import java.lang.reflect.Constructor;
 import java.net.URI;
+import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Timer;
@@ -42,6 +44,27 @@ public class HdfsSpout extends BaseRichSpout {
 
     // other members
     private static final Logger LOG = LoggerFactory.getLogger(HdfsSpout.class);
+
+    /**
+     * Removed topology config keys, mapped to the HdfsSpout setter that replaces them.
+     */
+    private static final Map<String, String> REMOVED_CONFIG_KEYS = new LinkedHashMap<>();
+
+    static {
+        REMOVED_CONFIG_KEYS.put("hdfsspout.reader.type", "setReaderType()");
+        REMOVED_CONFIG_KEYS.put("hdfsspout.hdfs", "setHdfsUri()");
+        REMOVED_CONFIG_KEYS.put("hdfsspout.source.dir", "setSourceDir()");
+        REMOVED_CONFIG_KEYS.put("hdfsspout.archive.dir", "setArchiveDir()");
+        REMOVED_CONFIG_KEYS.put("hdfsspout.badfiles.dir", "setBadFilesDir()");
+        REMOVED_CONFIG_KEYS.put("hdfsspout.lock.dir", "setLockDir()");
+        REMOVED_CONFIG_KEYS.put("hdfsspout.commit.count", "setCommitFrequencyCount()");
+        REMOVED_CONFIG_KEYS.put("hdfsspout.commit.sec", "setCommitFrequencySec()");
+        REMOVED_CONFIG_KEYS.put("hdfsspout.max.outstanding", "setMaxOutstanding()");
+        REMOVED_CONFIG_KEYS.put("hdfsspout.lock.timeout.sec", "setLockTimeoutSec()");
+        REMOVED_CONFIG_KEYS.put("hdfsspout.clocks.insync", "setClocksInSync()");
+        REMOVED_CONFIG_KEYS.put("hdfsspout.ignore.suffix", "setIgnoreSuffix()");
+    }
+
     private final AtomicBoolean commitTimeElapsed = new AtomicBoolean(false);
     HashMap<MessageId, List<Object>> inflight = new HashMap<>();
     LinkedBlockingQueue<HdfsUtils.Pair<MessageId, List<Object>>> retryList = new LinkedBlockingQueue<>();
@@ -116,6 +139,22 @@ public class HdfsSpout extends BaseRichSpout {
             LOG.error("Unable to create " + dirDescription + " directory " + dir, e);
             throw new RuntimeException("Unable to create " + dirDescription + " directory " + dir, e);
         }
+    }
+
+    /**
+     * Log a warning for each removed config key that is still set in the topology config.
+     * @param conf the topology config
+     * @return the removed keys found in the config
+     */
+    static List<String> warnOnRemovedConfigKeys(Map<String, Object> conf) {
+        List<String> found = new ArrayList<>();
+        for (Map.Entry<String, String> entry : REMOVED_CONFIG_KEYS.entrySet()) {
+            if (conf.containsKey(entry.getKey())) {
+                LOG.warn("{} was removed and is ignored; use HdfsSpout.{} instead", entry.getKey(), entry.getValue());
+                found.add(entry.getKey());
+            }
+        }
+        return found;
     }
 
     static void checkValidReader(String readerType) {
@@ -396,6 +435,8 @@ public class HdfsSpout extends BaseRichSpout {
         this.tracker = new ProgressTracker();
         this.hdfsConfig = new Configuration();
         this.collector = collector;
+
+        warnOnRemovedConfigKeys(conf);
 
         // Hdfs related settings
         if (this.hdfsUri == null) {
