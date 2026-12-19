@@ -138,14 +138,11 @@ public class FluxParser {
 
         if (propertiesFile != null) {
             properties = new Properties();
-            InputStream in = null;
-            if (resource) {
-                in = FluxParser.class.getResourceAsStream(propertiesFile);
-            } else {
-                in = new FileInputStream(propertiesFile);
+            try (InputStream in = resource
+                    ? FluxParser.class.getResourceAsStream(propertiesFile)
+                    : new FileInputStream(propertiesFile)) {
+                properties.load(in);
             }
-            properties.load(in);
-            in.close();
         }
 
         return properties;
@@ -278,3 +275,4 @@ public class FluxParser {
         return topologyDef;
     }
 }
+
