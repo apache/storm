@@ -27,7 +27,7 @@ import org.slf4j.LoggerFactory;
 
 /**
  * Component constraint as derived from configuration.
- * This is backward compatible and can parse old style Config.TOPOLOGY_RAS_CONSTRAINTS and Config.TOPOLOGY_SPREAD_COMPONENTS.
+ * This is backward compatible and can parse old style (list of component pairs) Config.TOPOLOGY_RAS_CONSTRAINTS.
  * New style Config.TOPOLOGY_RAS_CONSTRAINTS is map where each component has a list of other incompatible components
  * and an optional number that specifies the maximum co-location count for the component on a node.
  *
@@ -140,30 +140,6 @@ public final class ConstraintSolverConfig {
                     LOG.warn("TopoId {}: Component {} is not a valid component", topoId, comp1);
                 }
             });
-        }
-
-        // process Config.TOPOLOGY_SPREAD_COMPONENTS - old style
-        // override only if not defined already using Config.TOPOLOGY_RAS_COMPONENTS above
-        Object obj = topoConf.get(Config.TOPOLOGY_SPREAD_COMPONENTS);
-        if (obj == null) {
-            return;
-        }
-        if (obj instanceof List) {
-            List<String> spread = (List<String>) obj;
-            for (String comp : spread) {
-                if (!comps.contains(comp)) {
-                    LOG.warn("TopoId {}: Invalid Component {} declared in spread {}", topoId, comp, spread);
-                    continue;
-                }
-                if (maxNodeCoLocationCnts.containsKey(comp)) {
-                    LOG.warn("TopoId {}: Component {} maxNodeCoLocationCnt={} already defined in {}, ignoring spread config in {}", topoId,
-                            comp, maxNodeCoLocationCnts.get(comp), Config.TOPOLOGY_RAS_CONSTRAINTS, Config.TOPOLOGY_SPREAD_COMPONENTS);
-                    continue;
-                }
-                maxNodeCoLocationCnts.put(comp, 1);
-            }
-        } else {
-            LOG.warn("TopoId {}: Ignoring invalid {} config={}", topoId, Config.TOPOLOGY_SPREAD_COMPONENTS, obj);
         }
     }
 

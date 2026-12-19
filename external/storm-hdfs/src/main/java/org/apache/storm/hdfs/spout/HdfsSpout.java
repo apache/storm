@@ -388,7 +388,6 @@ public class HdfsSpout extends BaseRichSpout {
         inflight.put(id, tuple);
     }
 
-    @SuppressWarnings("deprecation")
     @Override
     public void open(Map<String, Object> conf, TopologyContext context, SpoutOutputCollector collector) {
         LOG.info("Opening HDFS Spout");
@@ -399,11 +398,8 @@ public class HdfsSpout extends BaseRichSpout {
         this.collector = collector;
 
         // Hdfs related settings
-        if (this.hdfsUri == null && conf.containsKey(Configs.HDFS_URI)) {
-            this.hdfsUri = conf.get(Configs.HDFS_URI).toString();
-        }
         if (this.hdfsUri == null) {
-            throw new RuntimeException("HDFS Uri not set on spout");
+            throw new RuntimeException("HDFS Uri not set on spout. Use HdfsSpout.setHdfsUri()");
         }
 
         try {
@@ -431,62 +427,40 @@ public class HdfsSpout extends BaseRichSpout {
         }
 
         // Reader type config
-        if (readerType == null && conf.containsKey(Configs.READER_TYPE)) {
-            readerType = conf.get(Configs.READER_TYPE).toString();
+        if (readerType == null) {
+            throw new RuntimeException("Reader type not set on spout. Use HdfsSpout.setReaderType()");
         }
         checkValidReader(readerType);
 
         // -- source dir config
-        if (sourceDir == null && conf.containsKey(Configs.SOURCE_DIR)) {
-            sourceDir = conf.get(Configs.SOURCE_DIR).toString();
-        }
         if (sourceDir == null) {
-            LOG.error(Configs.SOURCE_DIR + " setting is required");
-            throw new RuntimeException(Configs.SOURCE_DIR + " setting is required");
+            LOG.error("Source dir not set on spout. Use HdfsSpout.setSourceDir()");
+            throw new RuntimeException("Source dir not set on spout. Use HdfsSpout.setSourceDir()");
         }
         this.sourceDirPath = new Path(sourceDir);
 
         // -- archive dir config
-        if (archiveDir == null && conf.containsKey(Configs.ARCHIVE_DIR)) {
-            archiveDir = conf.get(Configs.ARCHIVE_DIR).toString();
-        }
         if (archiveDir == null) {
-            LOG.error(Configs.ARCHIVE_DIR + " setting is required");
-            throw new RuntimeException(Configs.ARCHIVE_DIR + " setting is required");
+            LOG.error("Archive dir not set on spout. Use HdfsSpout.setArchiveDir()");
+            throw new RuntimeException("Archive dir not set on spout. Use HdfsSpout.setArchiveDir()");
         }
         this.archiveDirPath = new Path(archiveDir);
         validateOrMakeDir(hdfs, archiveDirPath, "Archive");
 
         // -- bad files dir config
-        if (badFilesDir == null && conf.containsKey(Configs.BAD_DIR)) {
-            badFilesDir = conf.get(Configs.BAD_DIR).toString();
-        }
         if (badFilesDir == null) {
-            LOG.error(Configs.BAD_DIR + " setting is required");
-            throw new RuntimeException(Configs.BAD_DIR + " setting is required");
+            LOG.error("Bad files dir not set on spout. Use HdfsSpout.setBadFilesDir()");
+            throw new RuntimeException("Bad files dir not set on spout. Use HdfsSpout.setBadFilesDir()");
         }
         this.badFilesDirPath = new Path(badFilesDir);
         validateOrMakeDir(hdfs, badFilesDirPath, "bad files");
 
-        // -- ignore file names config
-        if (conf.containsKey(Configs.IGNORE_SUFFIX)) {
-            this.ignoreSuffix = conf.get(Configs.IGNORE_SUFFIX).toString();
-        }
-
         // -- lock dir config
-        if (lockDir == null && conf.containsKey(Configs.LOCK_DIR)) {
-            lockDir = conf.get(Configs.LOCK_DIR).toString();
-        }
         if (lockDir == null) {
             lockDir = getDefaultLockDir(sourceDirPath);
         }
         this.lockDirPath = new Path(lockDir);
         validateOrMakeDir(hdfs, lockDirPath, "locks");
-
-        // -- lock timeout
-        if (conf.get(Configs.LOCK_TIMEOUT) != null) {
-            this.lockTimeoutSec = Integer.parseInt(conf.get(Configs.LOCK_TIMEOUT).toString());
-        }
 
         // -- enable/disable ACKing
         Object ackers = conf.get(Config.TOPOLOGY_ACKER_EXECUTORS);
@@ -500,29 +474,6 @@ public class HdfsSpout extends BaseRichSpout {
         }
 
         LOG.info("ACK mode is {}", ackEnabled ? "enabled" : "disabled");
-
-        // -- commit frequency - count
-        if (conf.get(Configs.COMMIT_FREQ_COUNT) != null) {
-            commitFrequencyCount = Integer.parseInt(conf.get(Configs.COMMIT_FREQ_COUNT).toString());
-        }
-
-        // -- commit frequency - seconds
-        if (conf.get(Configs.COMMIT_FREQ_SEC) != null) {
-            commitFrequencySec = Integer.parseInt(conf.get(Configs.COMMIT_FREQ_SEC).toString());
-            if (commitFrequencySec <= 0) {
-                throw new RuntimeException(Configs.COMMIT_FREQ_SEC + " setting must be greater than 0");
-            }
-        }
-
-        // -- max outstanding tuples
-        if (conf.get(Configs.MAX_OUTSTANDING) != null) {
-            maxOutstanding = Integer.parseInt(conf.get(Configs.MAX_OUTSTANDING).toString());
-        }
-
-        // -- clocks in sync
-        if (conf.get(Configs.CLOCKS_INSYNC) != null) {
-            clocksInSync = Boolean.parseBoolean(conf.get(Configs.CLOCKS_INSYNC).toString());
-        }
 
         // -- spout id
         spoutId = context.getThisComponentId();

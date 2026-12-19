@@ -27,6 +27,7 @@ import org.apache.storm.scheduler.ExecutorDetails;
 import org.apache.storm.scheduler.SchedulerAssignment;
 import org.apache.storm.scheduler.TopologyDetails;
 import org.apache.storm.scheduler.WorkerSlot;
+import org.apache.storm.scheduler.resource.strategies.scheduling.ConstraintSolverConfig;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -177,7 +178,8 @@ public abstract class NodePool {
 
     /**
      * Place executors into slots in a round robin way, taking into account
-     * component spreading among different hosts.
+     * component spreading among different hosts (components with a {@code maxNodeCoLocationCnt}
+     * of 1 in {@link Config#TOPOLOGY_RAS_CONSTRAINTS}).
      */
     public static class RoundRobinSlotScheduler {
         private Map<String, Set<String>> nodeToComps;
@@ -186,6 +188,28 @@ public abstract class NodePool {
         private Set<ExecutorDetails> lastSlot;
         private Cluster cluster;
         private String topId;
+
+        /**
+         * Get the components that should be spread among different hosts, i.e. those declared in
+         * {@link Config#TOPOLOGY_RAS_CONSTRAINTS} with a {@code maxNodeCoLocationCnt} of 1.
+         * @param topoConf the topology configuration
+         * @return the names of the components to spread, never null
+         */
+        static Set<String> getSpreadComponents(Map<String, Object> topoConf) {
+            Set<String> spreadComps = new HashSet<>();
+            Object rasConstraints = topoConf.get(Config.TOPOLOGY_RAS_CONSTRAINTS);
+            if (rasConstraints instanceof Map) {
+                for (Entry<?, ?> entry : ((Map<?, ?>) rasConstraints).entrySet()) {
+                    if (entry.getValue() instanceof Map) {
+                        Object cnt = ((Map<?, ?>) entry.getValue()).get(ConstraintSolverConfig.CONSTRAINT_TYPE_MAX_NODE_CO_LOCATION_CNT);
+                        if (cnt != null && "1".equals(String.valueOf(cnt).trim())) {
+                            spreadComps.add(String.valueOf(entry.getKey()));
+                        }
+                    }
+                }
+            }
+            return spreadComps;
+        }
 
         /**
          * Create a new scheduler for a given topology.
@@ -218,11 +242,8 @@ public abstract class NodePool {
             }
 
             spreadToSchedule = new HashMap<>();
-            List<String> spreadComps = (List<String>) td.getConf().get(Config.TOPOLOGY_SPREAD_COMPONENTS);
-            if (spreadComps != null) {
-                for (String comp : spreadComps) {
-                    spreadToSchedule.put(comp, new ArrayList<ExecutorDetails>());
-                }
+            for (String comp : getSpreadComponents(td.getConf())) {
+                spreadToSchedule.put(comp, new ArrayList<ExecutorDetails>());
             }
 
             slots = new LinkedList<>();
