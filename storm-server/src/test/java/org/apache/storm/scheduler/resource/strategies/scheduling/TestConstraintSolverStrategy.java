@@ -62,7 +62,6 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
-import static org.junit.jupiter.api.Assertions.fail;
 
 import org.apache.storm.metric.StormMetricsRegistry;
 import org.apache.storm.scheduler.resource.normalization.ResourceMetrics;
@@ -143,11 +142,10 @@ public class TestConstraintSolverStrategy {
     }
 
     /**
-     * Set Config.TOPOLOGY_RAS_CONSTRAINTS (when consolidatedConfigFlag is true) or both
-     * Config.TOPOLOGY_RAS_CONSTRAINTS/Config.TOPOLOGY_SPREAD_COMPONENTS (when consolidatedConfigFlag is false).
+     * Set Config.TOPOLOGY_RAS_CONSTRAINTS.
      *
      * When consolidatedConfigFlag is true, use the new more consolidated format to set Config.TOPOLOGY_RAS_CONSTRAINTS.
-     * When false, use the old configuration format for Config.TOPOLOGY_RAS_CONSTRAINTS/TOPOLOGY_SPREAD_COMPONENTS.
+     * When false, use the old list-of-pairs format, which cannot express spreads (maxNodeCoLocationCnt), so spreads are ignored.
      *
      * @param constraints List of components, where the first one cannot co-exist with the others in the list
      * @param spreads Map of component and its maxCoLocationCnt
@@ -173,17 +171,8 @@ public class TestConstraintSolverStrategy {
             }
             config.put(Config.TOPOLOGY_RAS_CONSTRAINTS, modifiedConstraints);
         } else {
-            // constraint and MaxCoLocationCnts are separate - no maxCoLocationCnt implied as 1
+            // old style list of incompatible component pairs; maxNodeCoLocationCnt cannot be expressed
             config.put(Config.TOPOLOGY_RAS_CONSTRAINTS, constraints);
-            for (Map.Entry<String, Integer> e: spreads.entrySet()) {
-                if (e.getValue() > 1) {
-                    fail(String.format("Invalid %s=%d for component=%s, expecting 1 for old-style configuration",
-                            ConstraintSolverConfig.CONSTRAINT_TYPE_MAX_NODE_CO_LOCATION_CNT,
-                            e.getValue(),
-                            e.getKey()));
-                }
-            }
-            config.put(Config.TOPOLOGY_SPREAD_COMPONENTS, new ArrayList(spreads.keySet()));
         }
     }
 

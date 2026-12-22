@@ -15,8 +15,10 @@ package org.apache.storm.hdfs.spout;
 import java.io.IOException;
 import java.lang.reflect.Constructor;
 import java.net.URI;
+import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Timer;
@@ -42,6 +44,27 @@ public class HdfsSpout extends BaseRichSpout {
 
     // other members
     private static final Logger LOG = LoggerFactory.getLogger(HdfsSpout.class);
+
+    /**
+     * Removed topology config keys, mapped to the HdfsSpout setter that replaces them.
+     */
+    private static final Map<String, String> REMOVED_CONFIG_KEYS = new LinkedHashMap<>();
+
+    static {
+        REMOVED_CONFIG_KEYS.put("hdfsspout.reader.type", "setReaderType()");
+        REMOVED_CONFIG_KEYS.put("hdfsspout.hdfs", "setHdfsUri()");
+        REMOVED_CONFIG_KEYS.put("hdfsspout.source.dir", "setSourceDir()");
+        REMOVED_CONFIG_KEYS.put("hdfsspout.archive.dir", "setArchiveDir()");
+        REMOVED_CONFIG_KEYS.put("hdfsspout.badfiles.dir", "setBadFilesDir()");
+        REMOVED_CONFIG_KEYS.put("hdfsspout.lock.dir", "setLockDir()");
+        REMOVED_CONFIG_KEYS.put("hdfsspout.commit.count", "setCommitFrequencyCount()");
+        REMOVED_CONFIG_KEYS.put("hdfsspout.commit.sec", "setCommitFrequencySec()");
+        REMOVED_CONFIG_KEYS.put("hdfsspout.max.outstanding", "setMaxOutstanding()");
+        REMOVED_CONFIG_KEYS.put("hdfsspout.lock.timeout.sec", "setLockTimeoutSec()");
+        REMOVED_CONFIG_KEYS.put("hdfsspout.clocks.insync", "setClocksInSync()");
+        REMOVED_CONFIG_KEYS.put("hdfsspout.ignore.suffix", "setIgnoreSuffix()");
+    }
+
     private final AtomicBoolean commitTimeElapsed = new AtomicBoolean(false);
     HashMap<MessageId, List<Object>> inflight = new HashMap<>();
     LinkedBlockingQueue<HdfsUtils.Pair<MessageId, List<Object>>> retryList = new LinkedBlockingQueue<>();
@@ -116,6 +139,22 @@ public class HdfsSpout extends BaseRichSpout {
             LOG.error("Unable to create " + dirDescription + " directory " + dir, e);
             throw new RuntimeException("Unable to create " + dirDescription + " directory " + dir, e);
         }
+    }
+
+    /**
+     * Log a warning for each removed config key that is still set in the topology config.
+     * @param conf the topology config
+     * @return the removed keys found in the config
+     */
+    static List<String> warnOnRemovedConfigKeys(Map<String, Object> conf) {
+        List<String> found = new ArrayList<>();
+        for (Map.Entry<String, String> entry : REMOVED_CONFIG_KEYS.entrySet()) {
+            if (conf.containsKey(entry.getKey())) {
+                LOG.warn("{} was removed and is ignored; use HdfsSpout.{} instead", entry.getKey(), entry.getValue());
+                found.add(entry.getKey());
+            }
+        }
+        return found;
     }
 
     static void checkValidReader(String readerType) {
@@ -388,7 +427,6 @@ public class HdfsSpout extends BaseRichSpout {
         inflight.put(id, tuple);
     }
 
-    @SuppressWarnings("deprecation")
     @Override
     public void open(Map<String, Object> conf, TopologyContext context, SpoutOutputCollector collector) {
         LOG.info("Opening HDFS Spout");
@@ -398,12 +436,11 @@ public class HdfsSpout extends BaseRichSpout {
         this.hdfsConfig = new Configuration();
         this.collector = collector;
 
+        warnOnRemovedConfigKeys(conf);
+
         // Hdfs related settings
-        if (this.hdfsUri == null && conf.containsKey(Configs.HDFS_URI)) {
-            this.hdfsUri = conf.get(Configs.HDFS_URI).toString();
-        }
         if (this.hdfsUri == null) {
-            throw new RuntimeException("HDFS Uri not set on spout");
+            throw new RuntimeException("HDFS Uri not set on spout. Use HdfsSpout.setHdfsUri()");
         }
 
         try {
@@ -431,62 +468,40 @@ public class HdfsSpout extends BaseRichSpout {
         }
 
         // Reader type config
-        if (readerType == null && conf.containsKey(Configs.READER_TYPE)) {
-            readerType = conf.get(Configs.READER_TYPE).toString();
+        if (readerType == null) {
+            throw new RuntimeException("Reader type not set on spout. Use HdfsSpout.setReaderType()");
         }
         checkValidReader(readerType);
 
         // -- source dir config
-        if (sourceDir == null && conf.containsKey(Configs.SOURCE_DIR)) {
-            sourceDir = conf.get(Configs.SOURCE_DIR).toString();
-        }
         if (sourceDir == null) {
-            LOG.error(Configs.SOURCE_DIR + " setting is required");
-            throw new RuntimeException(Configs.SOURCE_DIR + " setting is required");
+            LOG.error("Source dir not set on spout. Use HdfsSpout.setSourceDir()");
+            throw new RuntimeException("Source dir not set on spout. Use HdfsSpout.setSourceDir()");
         }
         this.sourceDirPath = new Path(sourceDir);
 
         // -- archive dir config
-        if (archiveDir == null && conf.containsKey(Configs.ARCHIVE_DIR)) {
-            archiveDir = conf.get(Configs.ARCHIVE_DIR).toString();
-        }
         if (archiveDir == null) {
-            LOG.error(Configs.ARCHIVE_DIR + " setting is required");
-            throw new RuntimeException(Configs.ARCHIVE_DIR + " setting is required");
+            LOG.error("Archive dir not set on spout. Use HdfsSpout.setArchiveDir()");
+            throw new RuntimeException("Archive dir not set on spout. Use HdfsSpout.setArchiveDir()");
         }
         this.archiveDirPath = new Path(archiveDir);
         validateOrMakeDir(hdfs, archiveDirPath, "Archive");
 
         // -- bad files dir config
-        if (badFilesDir == null && conf.containsKey(Configs.BAD_DIR)) {
-            badFilesDir = conf.get(Configs.BAD_DIR).toString();
-        }
         if (badFilesDir == null) {
-            LOG.error(Configs.BAD_DIR + " setting is required");
-            throw new RuntimeException(Configs.BAD_DIR + " setting is required");
+            LOG.error("Bad files dir not set on spout. Use HdfsSpout.setBadFilesDir()");
+            throw new RuntimeException("Bad files dir not set on spout. Use HdfsSpout.setBadFilesDir()");
         }
         this.badFilesDirPath = new Path(badFilesDir);
         validateOrMakeDir(hdfs, badFilesDirPath, "bad files");
 
-        // -- ignore file names config
-        if (conf.containsKey(Configs.IGNORE_SUFFIX)) {
-            this.ignoreSuffix = conf.get(Configs.IGNORE_SUFFIX).toString();
-        }
-
         // -- lock dir config
-        if (lockDir == null && conf.containsKey(Configs.LOCK_DIR)) {
-            lockDir = conf.get(Configs.LOCK_DIR).toString();
-        }
         if (lockDir == null) {
             lockDir = getDefaultLockDir(sourceDirPath);
         }
         this.lockDirPath = new Path(lockDir);
         validateOrMakeDir(hdfs, lockDirPath, "locks");
-
-        // -- lock timeout
-        if (conf.get(Configs.LOCK_TIMEOUT) != null) {
-            this.lockTimeoutSec = Integer.parseInt(conf.get(Configs.LOCK_TIMEOUT).toString());
-        }
 
         // -- enable/disable ACKing
         Object ackers = conf.get(Config.TOPOLOGY_ACKER_EXECUTORS);
@@ -500,29 +515,6 @@ public class HdfsSpout extends BaseRichSpout {
         }
 
         LOG.info("ACK mode is {}", ackEnabled ? "enabled" : "disabled");
-
-        // -- commit frequency - count
-        if (conf.get(Configs.COMMIT_FREQ_COUNT) != null) {
-            commitFrequencyCount = Integer.parseInt(conf.get(Configs.COMMIT_FREQ_COUNT).toString());
-        }
-
-        // -- commit frequency - seconds
-        if (conf.get(Configs.COMMIT_FREQ_SEC) != null) {
-            commitFrequencySec = Integer.parseInt(conf.get(Configs.COMMIT_FREQ_SEC).toString());
-            if (commitFrequencySec <= 0) {
-                throw new RuntimeException(Configs.COMMIT_FREQ_SEC + " setting must be greater than 0");
-            }
-        }
-
-        // -- max outstanding tuples
-        if (conf.get(Configs.MAX_OUTSTANDING) != null) {
-            maxOutstanding = Integer.parseInt(conf.get(Configs.MAX_OUTSTANDING).toString());
-        }
-
-        // -- clocks in sync
-        if (conf.get(Configs.CLOCKS_INSYNC) != null) {
-            clocksInSync = Boolean.parseBoolean(conf.get(Configs.CLOCKS_INSYNC).toString());
-        }
 
         // -- spout id
         spoutId = context.getThisComponentId();

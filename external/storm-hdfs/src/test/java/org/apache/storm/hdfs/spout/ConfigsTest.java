@@ -12,11 +12,14 @@
 
 package org.apache.storm.hdfs.spout;
 
+import java.util.Arrays;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.Map;
 import org.apache.storm.validation.ConfigValidation;
 import org.junit.jupiter.api.Test;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.fail;
 
 public class ConfigsTest {
@@ -32,51 +35,29 @@ public class ConfigsTest {
         }
     }
 
-    @SuppressWarnings("deprecation")
     @Test
     public void testGood() {
         Map<String, Object> conf = new HashMap<>();
-        conf.put(Configs.READER_TYPE, Configs.TEXT);
-        ConfigValidation.validateFields(conf);
-        conf.put(Configs.READER_TYPE, Configs.SEQ);
-        ConfigValidation.validateFields(conf);
-        conf.put(Configs.READER_TYPE, TextFileReader.class.getName());
-        ConfigValidation.validateFields(conf);
-        conf.put(Configs.HDFS_URI, "hdfs://namenode/");
-        ConfigValidation.validateFields(conf);
-        conf.put(Configs.SOURCE_DIR, "/input/source");
-        ConfigValidation.validateFields(conf);
-        conf.put(Configs.ARCHIVE_DIR, "/input/done");
-        ConfigValidation.validateFields(conf);
-        conf.put(Configs.BAD_DIR, "/input/bad");
-        ConfigValidation.validateFields(conf);
-        conf.put(Configs.LOCK_DIR, "/topology/lock");
-        ConfigValidation.validateFields(conf);
-        conf.put(Configs.COMMIT_FREQ_COUNT, 0);
-        ConfigValidation.validateFields(conf);
-        conf.put(Configs.COMMIT_FREQ_COUNT, 100);
-        ConfigValidation.validateFields(conf);
-        conf.put(Configs.COMMIT_FREQ_SEC, 100);
-        ConfigValidation.validateFields(conf);
-        conf.put(Configs.MAX_OUTSTANDING, 500);
-        ConfigValidation.validateFields(conf);
-        conf.put(Configs.LOCK_TIMEOUT, 100);
-        ConfigValidation.validateFields(conf);
-        conf.put(Configs.CLOCKS_INSYNC, true);
-        ConfigValidation.validateFields(conf);
-        conf.put(Configs.IGNORE_SUFFIX, ".writing");
-        ConfigValidation.validateFields(conf);
         Map<String, String> hdfsConf = new HashMap<>();
         hdfsConf.put("A", "B");
         conf.put(Configs.DEFAULT_HDFS_CONFIG_KEY, hdfsConf);
         ConfigValidation.validateFields(conf);
     }
 
-    @SuppressWarnings("deprecation")
     @Test
     public void testBad() {
-        verifyBad(Configs.READER_TYPE, "SomeString");
-        verifyBad(Configs.HDFS_URI, 100);
-        verifyBad(Configs.COMMIT_FREQ_COUNT, -10);
+        verifyBad(Configs.DEFAULT_HDFS_CONFIG_KEY, 100);
+    }
+
+    @Test
+    public void testRemovedKeysAreReported() {
+        Map<String, Object> conf = new HashMap<>();
+        conf.put(Configs.DEFAULT_HDFS_CONFIG_KEY, new HashMap<String, String>());
+        assertEquals(Collections.emptyList(), HdfsSpout.warnOnRemovedConfigKeys(conf));
+
+        conf.put("hdfsspout.source.dir", "/input/source");
+        conf.put("hdfsspout.commit.count", 100);
+        assertEquals(Arrays.asList("hdfsspout.source.dir", "hdfsspout.commit.count"),
+            HdfsSpout.warnOnRemovedConfigKeys(conf));
     }
 }

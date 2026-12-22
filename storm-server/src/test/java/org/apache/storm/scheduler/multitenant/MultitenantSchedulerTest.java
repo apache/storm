@@ -1079,4 +1079,23 @@ public class MultitenantSchedulerTest {
         }
         assertEquals("Scheduled Isolated on 2 Nodes", cluster.getStatusMap().get("topology1"));
     }
+
+    @Test
+    public void testSpreadComponentsFromRasConstraints() {
+        Map<String, Object> constraints = new HashMap<>();
+        constraints.put("spread-int", Collections.singletonMap("maxNodeCoLocationCnt", 1));
+        constraints.put("spread-str", Collections.singletonMap("maxNodeCoLocationCnt", "1"));
+        constraints.put("not-spread", Collections.singletonMap("maxNodeCoLocationCnt", 2));
+        constraints.put("incompatible-only", Collections.singletonMap("incompatibleComponents", Arrays.asList("spread-int")));
+        Map<String, Object> topoConf = new HashMap<>();
+        topoConf.put(Config.TOPOLOGY_RAS_CONSTRAINTS, constraints);
+
+        assertEquals(new HashSet<>(Arrays.asList("spread-int", "spread-str")),
+            NodePool.RoundRobinSlotScheduler.getSpreadComponents(topoConf));
+
+        // old style list of incompatible pairs does not define spread components
+        topoConf.put(Config.TOPOLOGY_RAS_CONSTRAINTS, Collections.singletonList(Arrays.asList("a", "b")));
+        assertTrue(NodePool.RoundRobinSlotScheduler.getSpreadComponents(topoConf).isEmpty());
+        assertTrue(NodePool.RoundRobinSlotScheduler.getSpreadComponents(new HashMap<>()).isEmpty());
+    }
 }
