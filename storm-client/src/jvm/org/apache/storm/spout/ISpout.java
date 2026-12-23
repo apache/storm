@@ -106,6 +106,10 @@ public interface ISpout extends Serializable {
      * fully processed. Typically, an
      * implementation of this method will take that message off the queue and prevent it from being
      * replayed.
+     *
+     * <p>This method is only invoked for tuples emitted with a non-null message id via
+     * {@link SpoutOutputCollector}. If the message id is omitted or {@code null}, Storm does not
+     * track the tuple and never calls {@code ack}.
      */
     void ack(Object msgId);
 
@@ -113,6 +117,12 @@ public interface ISpout extends Serializable {
      * The tuple emitted by this spout with the msgId identifier has failed to be fully processed.
      * Typically, an implementation of this
      * method will put that message back on the queue to be replayed at a later time.
+     *
+     * <p>This method is only invoked when acking is enabled
+     * ({@link org.apache.storm.Config#TOPOLOGY_ACKER_EXECUTORS} is unset or greater than 0) and
+     * the tuple was emitted with a non-null message id via {@link SpoutOutputCollector}. If the
+     * message id is omitted or {@code null}, Storm does not track the tuple and never calls
+     * {@code fail}.
      */
     void fail(Object msgId);
 }

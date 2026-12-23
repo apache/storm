@@ -46,7 +46,7 @@ Spouts can emit more than one stream. To do so, declare multiple streams using t
 
 The main method on spouts is `nextTuple`. `nextTuple` either emits a new tuple into the topology or simply returns if there are no new tuples to emit. It is imperative that `nextTuple` does not block for any spout implementation, because Storm calls all the spout methods on the same thread.
 
-The other main methods on spouts are `ack` and `fail`. These are called when Storm detects that a tuple emitted from the spout either successfully completed through the topology or failed to be completed. `ack` and `fail` are only called for reliable spouts. See [the Javadoc](https://javadoc.io/doc/org.apache.storm/storm-client/3.0.0/org/apache/storm/spout/ISpout.html) for more information.
+The other main methods on spouts are `ack` and `fail`. These are called when Storm detects that a tuple emitted from the spout either successfully completed through the topology or failed to be completed. `ack` and `fail` are only called for tuples emitted with a non-null message id via `SpoutOutputCollector.emit` or `emitDirect`; if the message id is omitted or `null`, Storm does not track the tuple and neither `ack` nor `fail` will be called for it. See [the Javadoc](https://javadoc.io/doc/org.apache.storm/storm-client/3.0.0/org/apache/storm/spout/ISpout.html) and [Guaranteeing message processing](Guaranteeing-message-processing.html) for more information.
 
 **Resources:**
 
@@ -98,7 +98,7 @@ There are eight built-in stream groupings in Storm, and you can implement a cust
 
 Storm guarantees that every spout tuple will be fully processed by the topology. It does this by tracking the tree of tuples triggered by every spout tuple and determining when that tree of tuples has been successfully completed. Every topology has a "message timeout" associated with it. If Storm fails to detect that a spout tuple has been completed within that timeout, then it fails the tuple and replays it later.
 
-To take advantage of Storm's reliability capabilities, you must tell Storm when new edges in a tuple tree are being created and tell Storm whenever you've finished processing an individual tuple. These are done using the [OutputCollector](https://javadoc.io/doc/org.apache.storm/storm-client/3.0.0/org/apache/storm/task/OutputCollector.html) object that bolts use to emit tuples. Anchoring is done in the `emit` method, and you declare that you're finished with a tuple using the `ack` method.
+To take advantage of Storm's reliability capabilities, spouts must emit tuples with a non-null message id via [SpoutOutputCollector](https://javadoc.io/doc/org.apache.storm/storm-client/3.0.0/org/apache/storm/spout/SpoutOutputCollector.html) (tuples emitted without a message id or with a `null` message id are not tracked, so `ack` and `fail` will not be called), and bolts must tell Storm when new edges in a tuple tree are being created and whenever they've finished processing an individual tuple. On bolts, these are done using the [OutputCollector](https://javadoc.io/doc/org.apache.storm/storm-client/3.0.0/org/apache/storm/task/OutputCollector.html) object: anchoring is done in the `emit` method, and you declare that you're finished with a tuple using the `ack` method (or fail it explicitly with `fail`).
 
 This is all explained in much more detail in [Guaranteeing message processing](Guaranteeing-message-processing.html).
 
