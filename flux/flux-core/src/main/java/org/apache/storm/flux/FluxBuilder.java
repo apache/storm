@@ -28,6 +28,7 @@ import java.util.Collection;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 
 import org.apache.storm.Config;
@@ -313,7 +314,7 @@ public class FluxBuilder {
     }
 
     private static String toSetterName(String name) {
-        return "set" + name.substring(0, 1).toUpperCase() + name.substring(1, name.length());
+        return "set" + name.substring(0, 1).toUpperCase(Locale.ROOT) + name.substring(1, name.length());
     }
 
     private static List<Object> resolveReferences(List<Object> args, ExecutionContext context) {
