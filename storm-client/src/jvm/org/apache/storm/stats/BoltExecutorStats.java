@@ -32,6 +32,10 @@ public class BoltExecutorStats extends CommonStats {
     private final int capacityUpdateIntervalSecs;
     private long lastCapacityUpdateSecs = -1;
 
+    public BoltExecutorStats(int rate, int numStatBuckets) {
+        this(rate, numStatBuckets, 1);
+    }
+
     public BoltExecutorStats(int rate, int numStatBuckets, int capacityUpdateIntervalSecs) {
         super(rate, numStatBuckets);
         this.capacityUpdateIntervalSecs = capacityUpdateIntervalSecs;
