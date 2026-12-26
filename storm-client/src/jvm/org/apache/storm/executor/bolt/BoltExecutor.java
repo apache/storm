@@ -75,7 +75,9 @@ public class BoltExecutor extends Executor {
                 .get(Config.TOPOLOGY_BACKPRESSURE_WAIT_STRATEGY));
         this.backPressureWaitStrategy.prepare(topoConf, WaitSituation.BACK_PRESSURE_WAIT);
         this.stats = new BoltExecutorStats(ConfigUtils.samplingRate(this.getTopoConf()),
-                ObjectReader.getInt(this.getTopoConf().get(Config.NUM_STAT_BUCKETS)));
+                ObjectReader.getInt(this.getTopoConf().get(Config.NUM_STAT_BUCKETS)),
+                ObjectReader.getInt(this.getTopoConf()
+                        .get(Config.TOPOLOGY_STATS_CAPACITY_UPDATE_INTERVAL_SECS), 1));
     }
 
     private static IWaitStrategy makeSystemBoltWaitStrategy() {

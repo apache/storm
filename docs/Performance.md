@@ -206,6 +206,9 @@ Sampling rate is used to control how often certain metrics are computed on the S
 Setting it to 1 means, the stats are computed for every emitted message. As an example, to sample once every 1000 messages it can be set to  0.001. It may be
 possible to improve throughput and latency by reducing the sampling rate.
 
+The bolt capacity metric is comparatively expensive to compute, so it is updated at most once every `topology.stats.capacity.update.interval.secs` seconds (default `1`).
+Setting it to `0` updates the metric on every sampled tuple, which reduces throughput.
+
 
 ## 8. Budgeting CPU cores for Executors
 There are three main types of executors (i.e threads) to take into account when budgeting CPU cores for them. Spout Executors, Bolt Executors, Worker Transfer (handles outbound
