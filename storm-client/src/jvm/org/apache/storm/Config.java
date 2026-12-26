@@ -736,8 +736,9 @@ public class Config extends HashMap<String, Object> {
     @IsPositiveNumber
     public static final String TOPOLOGY_STATS_SAMPLE_RATE = "topology.stats.sample.rate";
     /**
-     * The minimum interval, in seconds, between updates of a bolt executor's capacity metric. If set
-     * to 0, the metric is updated on every sampled tuple, which is expensive at high throughput.
+     * How often, in whole seconds, a sampled tuple may trigger a recalculation of a bolt executor's
+     * __capacity metric. The metric is not updated while no tuples are processed. If set to 0, every
+     * sampled tuple triggers a recalculation, which is expensive at high throughput.
      */
     @IsInteger
     @IsPositiveNumber(includeZero = true)
