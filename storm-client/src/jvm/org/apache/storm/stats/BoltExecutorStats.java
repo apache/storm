@@ -29,9 +29,12 @@ public class BoltExecutorStats extends CommonStats {
     MultiCountStat executedStats;
     MultiLatencyStat processLatencyStats;
     MultiLatencyStat executeLatencyStats;
+    private final int capacityUpdateIntervalSecs;
+    private long lastCapacityUpdateSecs = -1;
 
-    public BoltExecutorStats(int rate, int numStatBuckets) {
+    public BoltExecutorStats(int rate, int numStatBuckets, int capacityUpdateIntervalSecs) {
         super(rate, numStatBuckets);
+        this.capacityUpdateIntervalSecs = capacityUpdateIntervalSecs;
         this.executedStats = new MultiCountStat(numStatBuckets);
         this.processLatencyStats = new MultiLatencyStat(numStatBuckets);
         this.executeLatencyStats = new MultiLatencyStat(numStatBuckets);
@@ -67,8 +70,13 @@ public class BoltExecutorStats extends CommonStats {
         // Calculate capacity: This is really for the whole executor, but we will use the executor's
         // first task
         // for reporting the metric.
-        double capacity = calculateCapacity(workerUptimeSecs);
-        firstExecutorTask.getTaskMetrics().setCapacity(capacity);
+        // It covers a 10 minute window and is expensive to compute, so limit how often it is updated.
+        if (lastCapacityUpdateSecs < 0
+                || workerUptimeSecs - lastCapacityUpdateSecs >= capacityUpdateIntervalSecs) {
+            lastCapacityUpdateSecs = workerUptimeSecs;
+            double capacity = calculateCapacity(workerUptimeSecs);
+            firstExecutorTask.getTaskMetrics().setCapacity(capacity);
+        }
     }
 
     private double calculateCapacity(long workerUptimeSecs) {
