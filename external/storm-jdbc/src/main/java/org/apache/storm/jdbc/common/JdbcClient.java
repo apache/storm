@@ -134,19 +134,25 @@ public class JdbcClient {
                             if (columnJavaType.equals(String.class)) {
                                 row.add(new Column<String>(columnLabel, resultSet.getString(columnLabel), columnType));
                             } else if (columnJavaType.equals(Integer.class)) {
-                                row.add(new Column<Integer>(columnLabel, resultSet.getInt(columnLabel), columnType));
+                                Integer value = nullIfSqlNull(resultSet, resultSet.getInt(columnLabel));
+                                row.add(new Column<Integer>(columnLabel, value, columnType));
                             } else if (columnJavaType.equals(Double.class)) {
-                                row.add(new Column<Double>(columnLabel, resultSet.getDouble(columnLabel), columnType));
+                                Double value = nullIfSqlNull(resultSet, resultSet.getDouble(columnLabel));
+                                row.add(new Column<Double>(columnLabel, value, columnType));
                             } else if (columnJavaType.equals(Float.class)) {
-                                row.add(new Column<Float>(columnLabel, resultSet.getFloat(columnLabel), columnType));
+                                Float value = nullIfSqlNull(resultSet, resultSet.getFloat(columnLabel));
+                                row.add(new Column<Float>(columnLabel, value, columnType));
                             } else if (columnJavaType.equals(Short.class)) {
-                                row.add(new Column<Short>(columnLabel, resultSet.getShort(columnLabel), columnType));
+                                Short value = nullIfSqlNull(resultSet, resultSet.getShort(columnLabel));
+                                row.add(new Column<Short>(columnLabel, value, columnType));
                             } else if (columnJavaType.equals(Boolean.class)) {
-                                row.add(new Column<Boolean>(columnLabel, resultSet.getBoolean(columnLabel), columnType));
+                                Boolean value = nullIfSqlNull(resultSet, resultSet.getBoolean(columnLabel));
+                                row.add(new Column<Boolean>(columnLabel, value, columnType));
                             } else if (columnJavaType.equals(byte[].class)) {
                                 row.add(new Column<byte[]>(columnLabel, resultSet.getBytes(columnLabel), columnType));
                             } else if (columnJavaType.equals(Long.class)) {
-                                row.add(new Column<Long>(columnLabel, resultSet.getLong(columnLabel), columnType));
+                                Long value = nullIfSqlNull(resultSet, resultSet.getLong(columnLabel));
+                                row.add(new Column<Long>(columnLabel, value, columnType));
                             } else if (columnJavaType.equals(Date.class)) {
                                 row.add(new Column<Date>(columnLabel, resultSet.getDate(columnLabel), columnType));
                             } else if (columnJavaType.equals(Time.class)) {
@@ -209,6 +215,15 @@ public class JdbcClient {
         } finally {
             closeConnection(connection, execException);
         }
+    }
+
+    /**
+     * The ResultSet getters for primitive types return 0 or false for SQL NULL,
+     * only wasNull() tells the two apart.
+     */
+    private static <T> T nullIfSqlNull(ResultSet resultSet, T lastReadValue)
+            throws SQLException {
+        return resultSet.wasNull() ? null : lastReadValue;
     }
 
     private void setPreparedStatementParams(PreparedStatement preparedStatement, List<Column> columnList) throws SQLException {
