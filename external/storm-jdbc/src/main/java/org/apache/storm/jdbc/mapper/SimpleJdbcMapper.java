@@ -76,13 +76,16 @@ public class SimpleJdbcMapper implements JdbcMapper {
                 columns.add(new Column(columnName, value, columnSqlType));
             } else if (Util.getJavaType(columnSqlType).equals(Date.class)) {
                 Long value = tuple.getLongByField(columnName);
-                columns.add(new Column(columnName, new Date(value), columnSqlType));
+                Date date = value == null ? null : new Date(value);
+                columns.add(new Column(columnName, date, columnSqlType));
             } else if (Util.getJavaType(columnSqlType).equals(Time.class)) {
                 Long value = tuple.getLongByField(columnName);
-                columns.add(new Column(columnName, new Time(value), columnSqlType));
+                Time time = value == null ? null : new Time(value);
+                columns.add(new Column(columnName, time, columnSqlType));
             } else if (Util.getJavaType(columnSqlType).equals(Timestamp.class)) {
                 Long value = tuple.getLongByField(columnName);
-                columns.add(new Column(columnName, new Timestamp(value), columnSqlType));
+                Timestamp timestamp = value == null ? null : new Timestamp(value);
+                columns.add(new Column(columnName, timestamp, columnSqlType));
             } else {
                 throw new RuntimeException("Unsupported java type in tuple " + Util.getJavaType(columnSqlType));
             }
