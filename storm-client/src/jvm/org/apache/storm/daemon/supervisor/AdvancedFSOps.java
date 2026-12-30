@@ -345,6 +345,7 @@ public class AdvancedFSOps implements IAdvancedFSOps {
         try {
             Files.write(tmp, data.getBytes(StandardCharsets.UTF_8), StandardOpenOption.CREATE_NEW,
                 StandardOpenOption.WRITE);
+            prepareForMove(tmp, location.toPath());
             try {
                 Files.move(tmp, location.toPath(), StandardCopyOption.ATOMIC_MOVE,
                     StandardCopyOption.REPLACE_EXISTING);
@@ -359,6 +360,16 @@ public class AdvancedFSOps implements IAdvancedFSOps {
                 Files.deleteIfExists(tmp);
             }
         }
+    }
+
+    /**
+     * Called by atomicWrite before the temporary file is moved to its destination.
+     *
+     * @param tmp the temporary file
+     * @param destination where the file is moved to
+     */
+    protected void prepareForMove(Path tmp, Path destination) {
+        // By default this is a NOOP
     }
 
     /**
@@ -454,6 +465,20 @@ public class AdvancedFSOps implements IAdvancedFSOps {
                         + "uid " + owner);
             }
             removeWriteForGroupAndOthers(path);
+        }
+
+        @Override
+        protected void prepareForMove(Path tmp, Path destination) {
+            // A file created in the destination directory would get its group through the setgid bit,
+            // a moved one does not. The logviewer may only have access through that group.
+            Path dir = destination.getParent();
+            try {
+                Object gid = Files.getAttribute(dir, "unix:gid", LinkOption.NOFOLLOW_LINKS);
+                Files.setAttribute(tmp, "unix:gid", gid, LinkOption.NOFOLLOW_LINKS);
+            } catch (IOException e) {
+                // The topology owner can cause this by changing the group of the directory.
+                LOG.warn("Could not set the group of {} to the one of {}", destination, dir, e);
+            }
         }
 
         private static long getOwnerUid(Path path) throws IOException {
