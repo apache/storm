@@ -16,7 +16,8 @@ import com.google.common.base.Joiner;
 
 import java.io.File;
 import java.io.IOException;
-import java.io.StringWriter;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
@@ -24,6 +25,7 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Stream;
 
 import org.apache.storm.Config;
 import org.apache.storm.DaemonConfig;
@@ -33,17 +35,27 @@ import org.apache.storm.daemon.supervisor.Container.ContainerType;
 import org.apache.storm.generated.LocalAssignment;
 import org.apache.storm.generated.ProfileRequest;
 import org.apache.storm.utils.ObjectReader;
+import org.apache.storm.utils.Utils;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+import org.mockito.ArgumentCaptor;
+import org.mockito.InOrder;
 import org.yaml.snakeyaml.Yaml;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.fail;
+import static org.junit.jupiter.api.Assumptions.assumeFalse;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doReturn;
+import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.spy;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -125,13 +137,10 @@ public class ContainerTest {
         superConf.put(Config.STORM_LOCAL_DIR, stormLocal);
         superConf.put(Config.STORM_WORKERS_ARTIFACTS_DIR, stormLocal);
 
-        final StringWriter yamlDump = new StringWriter();
-
         AdvancedFSOps ops = mock(AdvancedFSOps.class);
         when(ops.doRequiredTopoFilesExist(superConf, topoId)).thenReturn(true);
         when(ops.fileExists(workerArtifacts)).thenReturn(true);
         when(ops.fileExists(workerRoot)).thenReturn(true);
-        when(ops.getWriter(logMetadataFile)).thenReturn(yamlDump);
 
         LocalAssignment la = new LocalAssignment();
         la.set_topology_id(topoId);
@@ -148,10 +157,18 @@ public class ContainerTest {
         verify(ops).forceMkdir(new File(workerRoot, "heartbeats"));
         verify(ops).fileExists(workerArtifacts);
 
-        //Log file permissions
-        verify(ops).getWriter(logMetadataFile);
+        // nothing below the root can be trusted before the root is secured
+        InOrder inOrder = inOrder(ops);
+        inOrder.verify(ops).restrictWriteToOwner(new File(stormLocal));
+        inOrder.verify(ops).forceMkdirTrusted(new File(stormLocal, topoId));
+        inOrder.verify(ops).fileExists(workerArtifacts);
+        inOrder.verify(ops).atomicWrite(any(), any(), anyString());
 
-        String yamlResult = yamlDump.toString();
+        //Log file permissions
+        ArgumentCaptor<String> yamlDump = ArgumentCaptor.forClass(String.class);
+        verify(ops).atomicWrite(eq(logMetadataFile), eq(new File(stormLocal, topoId)), yamlDump.capture());
+
+        String yamlResult = yamlDump.getValue();
         Yaml yaml = new Yaml();
         Map<String, Object> result = yaml.load(yamlResult);
         assertEquals(workerId, result.get("worker-id"));
@@ -216,6 +233,68 @@ public class ContainerTest {
     }
 
     @Test
+    public void testLogMetadataFailureDoesNotStopRunAsUserSupervisor() throws Exception {
+        final String topoId = "test_topology";
+        final String stormLocal = asAbsPath("tmp", "testing");
+        final Map<String, Object> superConf = new HashMap<>();
+        superConf.put(Config.STORM_LOCAL_DIR, stormLocal);
+        superConf.put(Config.STORM_WORKERS_ARTIFACTS_DIR, stormLocal);
+
+        AdvancedFSOps ops = mock(AdvancedFSOps.class);
+        when(ops.doRequiredTopoFilesExist(superConf, topoId)).thenReturn(true);
+        doThrow(new IOException("is a directory")).when(ops).atomicWrite(any(), any(), anyString());
+
+        LocalAssignment la = new LocalAssignment();
+        la.set_owner("me");
+        la.set_topology_id(topoId);
+        MockContainer mc = new MockContainer(ContainerType.LAUNCH, superConf, "SUPERVISOR", 6628, 8080, la,
+            mock(ResourceIsolationInterface.class), "worker_id", new HashMap<>(), ops, new StormMetricsRegistry());
+
+        // the supervisor owns the directory, so this is a real problem
+        assertThrows(IOException.class, () -> mc.writeLogMetadata("me"));
+
+        // the topology owner owns the directory and must not be able to stop the supervisor
+        superConf.put(Config.SUPERVISOR_RUN_WORKER_AS_USER, true);
+        mc.writeLogMetadata("me");
+        verify(ops, times(2)).atomicWrite(any(), any(), anyString());
+    }
+
+    @Test
+    public void testSetupRejectsUntrustedArtifactsDirs(@TempDir Path tempDir) throws Exception {
+        assumeFalse(Utils.isOnWindows());
+        final String topoId = "test_topology";
+        Path root = Files.createDirectory(tempDir.resolve("workers-artifacts"));
+        Path elsewhere = Files.createDirectory(tempDir.resolve("elsewhere"));
+        final Map<String, Object> superConf = new HashMap<>();
+        superConf.put(Config.STORM_LOCAL_DIR, tempDir.resolve("local").toString());
+        superConf.put(Config.STORM_WORKERS_ARTIFACTS_DIR, root.toString());
+        superConf.put(Config.SUPERVISOR_RUN_WORKER_AS_USER, true);
+
+        AdvancedFSOps ops = spy(AdvancedFSOps.make(superConf));
+        doReturn(true).when(ops).doRequiredTopoFilesExist(superConf, topoId);
+        LocalAssignment la = new LocalAssignment();
+        la.set_owner("me");
+        la.set_topology_id(topoId);
+        MockContainer mc = new MockContainer(ContainerType.LAUNCH, superConf, "SUPERVISOR", 6628, 8080, la,
+            mock(ResourceIsolationInterface.class), "worker_id", new HashMap<>(), ops, new StormMetricsRegistry());
+
+        // the topology directory is a link
+        Path topologyDir = Files.createSymbolicLink(root.resolve(topoId), elsewhere);
+        assertThrows(IOException.class, mc::setup);
+
+        // the port directory is a link
+        Files.delete(topologyDir);
+        Files.createDirectory(topologyDir);
+        Files.createSymbolicLink(topologyDir.resolve("8080"), elsewhere);
+        assertThrows(IOException.class, mc::setup);
+
+        verify(ops, never()).atomicWrite(any(), any(), anyString());
+        try (Stream<Path> files = Files.list(elsewhere)) {
+            assertEquals(0, files.count());
+        }
+    }
+
+    @Test
     public void testCleanup() throws Exception {
         final int supervisorPort = 6628;
         final int port = 8080;
@@ -234,13 +313,10 @@ public class ContainerTest {
         superConf.put(Config.STORM_LOCAL_DIR, stormLocal);
         superConf.put(Config.STORM_WORKERS_ARTIFACTS_DIR, stormLocal);
 
-        final StringWriter yamlDump = new StringWriter();
-
         AdvancedFSOps ops = mock(AdvancedFSOps.class);
         when(ops.doRequiredTopoFilesExist(superConf, topoId)).thenReturn(true);
         when(ops.fileExists(workerArtifacts)).thenReturn(true);
         when(ops.fileExists(workerRoot)).thenReturn(true);
-        when(ops.getWriter(logMetadataFile)).thenReturn(yamlDump);
 
         ResourceIsolationInterface iso = mock(ResourceIsolationInterface.class);
         when(iso.isResourceManaged()).thenReturn(true);

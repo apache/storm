@@ -24,8 +24,8 @@ import static org.apache.storm.ServerConstants.NUMA_CORES;
 import java.io.BufferedWriter;
 import java.io.File;
 import java.io.FileNotFoundException;
-import java.io.FileWriter;
 import java.io.IOException;
+import java.nio.file.Paths;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
@@ -153,7 +153,7 @@ public abstract class OciContainerManager implements ResourceIsolationInterface 
 
     protected String writeToCommandFile(String workerDir, String command, String commandTag) throws IOException {
         String scriptPath = commandFilePath(workerDir, commandTag);
-        try (BufferedWriter out = new BufferedWriter(new FileWriter(scriptPath))) {
+        try (BufferedWriter out = ServerUtils.newWriterWithoutFollowingLinks(Paths.get(scriptPath))) {
             out.write(command);
         }
         LOG.debug("command : {}; location: {}", command, scriptPath);

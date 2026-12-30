@@ -62,6 +62,26 @@ public class ServerUtilsTest {
     public static final Logger LOG = LoggerFactory.getLogger(ServerUtilsTest.class);
 
     @Test
+    public void testWriteScriptDoesNotFollowSymlink(@TempDir Path tempDir) throws Exception {
+        assumeFalse(Utils.isOnWindows());
+        Path target = Files.writeString(tempDir.resolve("target"), "original");
+        Path missing = tempDir.resolve("missing");
+        Path dir = Files.createDirectory(tempDir.resolve("artifacts"));
+        Path script = Paths.get(ServerUtils.scriptFilePath(dir.toString()));
+
+        for (Path linkTarget : Arrays.asList(target, missing)) {
+            Files.deleteIfExists(script);
+            Files.createSymbolicLink(script, linkTarget);
+            ServerUtils.writeScript(dir.toString(), Arrays.asList("echo", "hello"), null);
+
+            assertFalse(Files.isSymbolicLink(script));
+            assertTrue(Files.readString(script).startsWith("#!/bin/bash"));
+        }
+        assertEquals("original", Files.readString(target));
+        assertFalse(Files.exists(missing));
+    }
+
+    @Test
     public void testExtractZipFileDisallowsPathTraversal() throws Exception {
         try (TmpPath path = new TmpPath()) {
             Path testRoot = Paths.get(path.getPath());

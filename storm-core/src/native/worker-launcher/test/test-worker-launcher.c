@@ -18,6 +18,7 @@
 #include "configuration.h"
 #include "worker-launcher.h"
 #include "oci/oci_launch_cmd.h"
+#include "utils/file-utils.h"
 
 #include <errno.h>
 #include <fcntl.h>
@@ -441,6 +442,33 @@ void test_get_values_degenerate() {
   printf("get_values degenerate-value handling OK\n");
 }
 
+// config.json for runc is written with write_file. It must never write through
+// something that is already at the path.
+void test_write_file_does_not_follow_links() {
+  const char* target = TEST_ROOT "/write-file-target";
+  const char* link = TEST_ROOT "/write-file-link";
+  const char* created = TEST_ROOT "/write-file-new";
+  FILE* f = fopen(target, "w");
+  EXPECT(f != NULL, "could not create target");
+  fputs("original", f);
+  fclose(f);
+  EXPECT(symlink(target, link) == 0, "could not create link");
+
+  EXPECT(!write_file(link, "changed", 7), "wrote through a symbolic link");
+  EXPECT(!write_file(target, "changed", 7), "overwrote an existing file");
+  char* content = read_file_to_string(target);
+  EXPECT(content != NULL && strcmp(content, "original") == 0, "target was modified");
+  free(content);
+
+  EXPECT(write_file(created, "data", 4), "could not write a new file");
+  struct stat st;
+  EXPECT(stat(created, &st) == 0 && (st.st_mode & 0077) == 0, "new file accessible by others");
+  content = read_file_to_string(created);
+  EXPECT(content != NULL && strcmp(content, "data") == 0, "wrong content in new file");
+  free(content);
+  printf("write_file link handling OK\n");
+}
+
 // oci_launch_cmd_matches_user backs the check in main.c that a launch command
 // file's username matches the user the worker-launcher was invoked for.
 void test_oci_launch_cmd_matches_user() {
@@ -571,6 +599,9 @@ int main(int argc, char **argv) {
   // when they change user they don't give up our privs
   printf("\nTesting mount path helpers\n");
   test_mount_path_helpers();
+
+  printf("\nTesting write_file\n");
+  test_write_file_does_not_follow_links();
 
   printf("\nTesting oci_launch_cmd_matches_user\n");
   test_oci_launch_cmd_matches_user();

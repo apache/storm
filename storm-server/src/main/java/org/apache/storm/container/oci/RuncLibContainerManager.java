@@ -26,7 +26,6 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import java.io.File;
 import java.io.FileNotFoundException;
 import java.io.FileReader;
-import java.io.FileWriter;
 import java.io.IOException;
 import java.io.Reader;
 import java.io.Writer;
@@ -158,7 +157,11 @@ public class RuncLibContainerManager extends OciContainerManager {
 
     //the container process ID in the process namespace of the host.
     private String containerPidFile(String workerId) {
-        return ConfigUtils.workerArtifactsSymlink(conf, workerId) + FILE_SEPARATOR + "container-" + workerId + ".pid";
+        return ConfigUtils.workerArtifactsSymlink(conf, workerId) + FILE_SEPARATOR + containerPidFileName(workerId);
+    }
+
+    private static String containerPidFileName(String workerId) {
+        return "container-" + workerId + ".pid";
     }
 
     @Override
@@ -246,8 +249,13 @@ public class RuncLibContainerManager extends OciContainerManager {
         args.add("bash");
         args.add(workerScriptPath);
 
+        // worker-launcher and runc write to the artifacts directory as root. Pass its real path, as
+        // the "artifacts" link is in the worker directory, where the topology owner can replace it
+        // once the directory has been handed over.
+        String artifactsDir = ConfigUtils.workerArtifactsRoot(conf, topologyId, port);
+
         //The container PID (on the host) will be written to this file.
-        String containerPidFilePath = containerPidFile(workerId);
+        String containerPidFilePath = artifactsDir + FILE_SEPARATOR + containerPidFileName(workerId);
 
         OciProcessConfig processConfig = createOciProcessConfig(workerDir, ociEnv, args);
 
@@ -266,7 +274,7 @@ public class RuncLibContainerManager extends OciContainerManager {
         LOG.info("workerId {}: oci-config.json file path: {}", workerId, executorConfigToJsonFile);
 
         List<String> cmdArgs = Arrays.asList(CmdType.RUN_OCI_CONTAINER.toString(), workerDir, executorConfigToJsonFile,
-                                             ConfigUtils.workerArtifactsSymlink(conf, workerId));
+                                             artifactsDir);
 
         // launch the oci container. waiting prevents possible race condition that could prevent cleanup of container
         int exitCode = ClientSupervisorUtils.processLauncherAndWait(conf, user, cmdArgs, env, logPrefix, targetDir);
@@ -348,10 +356,12 @@ public class RuncLibContainerManager extends OciContainerManager {
         data.put("imageName", imageName);
         data.put("manifest", configResource.getFileName());
         data.put("configPath", configResource.getPath());
-        try (Writer writer = new FileWriter(file)) {
+        try (Writer writer = ServerUtils.newWriterWithoutFollowingLinks(file.toPath())) {
             yaml.dump(data, writer);
         } catch (IOException e) {
-            throw new RuntimeException(e);
+            // Informational only, and the topology owner can make it fail as the directory
+            // belongs to them.
+            LOG.warn("Could not write {}", file, e);
         }
     }
 

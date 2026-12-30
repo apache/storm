@@ -18,6 +18,7 @@
 
 package org.apache.storm.daemon.supervisor;
 
+import com.sun.security.auth.module.UnixSystem;
 import java.io.File;
 import java.io.FileNotFoundException;
 import java.io.FileOutputStream;
@@ -25,10 +26,15 @@ import java.io.FileWriter;
 import java.io.IOException;
 import java.io.OutputStream;
 import java.io.Writer;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.DirectoryStream;
+import java.nio.file.FileAlreadyExistsException;
 import java.nio.file.Files;
+import java.nio.file.LinkOption;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
+import java.nio.file.StandardOpenOption;
 import java.nio.file.attribute.PosixFilePermission;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -36,6 +42,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.UUID;
 import org.apache.storm.Config;
 import org.apache.storm.shade.org.apache.commons.io.FileUtils;
 import org.apache.storm.utils.ObjectReader;
@@ -82,6 +89,16 @@ public class AdvancedFSOps implements IAdvancedFSOps {
                         PosixFilePermission.OWNER_EXECUTE, PosixFilePermission.GROUP_READ,
                         PosixFilePermission.GROUP_EXECUTE));
         Files.setPosixFilePermissions(dir.toPath(), perms);
+    }
+
+    @Override
+    public void restrictWriteToOwner(File dir) throws IOException {
+        // By default this is a NOOP
+    }
+
+    @Override
+    public void forceMkdirTrusted(File dir) throws IOException {
+        forceMkdir(dir);
     }
 
     /**
@@ -319,6 +336,31 @@ public class AdvancedFSOps implements IAdvancedFSOps {
         }
     }
 
+    @Override
+    public void atomicWrite(File location, File trustedTmpDir, String data) throws IOException {
+        // Not createTempFile, which would restrict the file to its owner. The permissions have to
+        // follow the umask, as the file may be read by a daemon running as another user.
+        Path tmp = trustedTmpDir.toPath().resolve(".storm-metadata-" + UUID.randomUUID() + ".tmp");
+        boolean moved = false;
+        try {
+            Files.write(tmp, data.getBytes(StandardCharsets.UTF_8), StandardOpenOption.CREATE_NEW,
+                StandardOpenOption.WRITE);
+            try {
+                Files.move(tmp, location.toPath(), StandardCopyOption.ATOMIC_MOVE,
+                    StandardCopyOption.REPLACE_EXISTING);
+            } catch (AtomicMoveNotSupportedException e) {
+                // Moving a staged file over the destination replaces a final
+                // symlink instead of following it, even without ATOMIC_MOVE.
+                Files.move(tmp, location.toPath(), StandardCopyOption.REPLACE_EXISTING);
+            }
+            moved = true;
+        } finally {
+            if (!moved) {
+                Files.deleteIfExists(tmp);
+            }
+        }
+    }
+
     /**
      * Read the contents of a file into a String.
      *
@@ -372,6 +414,9 @@ public class AdvancedFSOps implements IAdvancedFSOps {
 
     @SuppressWarnings("checkstyle:AbbreviationAsWordInName")
     private static class AdvancedRunAsUserFSOps extends AdvancedFSOps {
+        // Numeric, as the account may have no name, e.g. in a container.
+        private static final long CURRENT_UID = new UnixSystem().getUid();
+
         private final Map<String, Object> conf;
 
         AdvancedRunAsUserFSOps(Map<String, Object> conf) {
@@ -381,6 +426,52 @@ public class AdvancedFSOps implements IAdvancedFSOps {
                         + "workers as different users yet");
             }
             this.conf = conf;
+        }
+
+        @Override
+        public void restrictWriteToOwner(File dir) throws IOException {
+            long owner = getOwnerUid(dir.toPath());
+            if (owner != 0 && owner != CURRENT_UID) {
+                throw new IOException(dir + " must be owned by the supervisor user or root, but is "
+                        + "owned by uid " + owner);
+            }
+            removeWriteForGroupAndOthers(dir.toPath());
+        }
+
+        @Override
+        public void forceMkdirTrusted(File dir) throws IOException {
+            Path path = dir.toPath();
+            try {
+                Files.createDirectory(path);
+            } catch (FileAlreadyExistsException e) {
+                if (!Files.isDirectory(path, LinkOption.NOFOLLOW_LINKS)) {
+                    throw new IOException(dir + " is not a directory or is a symbolic link", e);
+                }
+            }
+            long owner = getOwnerUid(path);
+            if (owner != CURRENT_UID) {
+                throw new IOException(dir + " must be owned by the supervisor user, but is owned by "
+                        + "uid " + owner);
+            }
+            removeWriteForGroupAndOthers(path);
+        }
+
+        private static long getOwnerUid(Path path) throws IOException {
+            return ((Number) Files.getAttribute(path, "unix:uid")).longValue();
+        }
+
+        private static void removeWriteForGroupAndOthers(Path path) throws IOException {
+            Set<PosixFilePermission> perms = Files.getPosixFilePermissions(path);
+            if (perms.removeAll(Arrays.asList(PosixFilePermission.GROUP_WRITE,
+                    PosixFilePermission.OTHERS_WRITE))) {
+                try {
+                    Files.setPosixFilePermissions(path, perms);
+                } catch (IOException e) {
+                    throw new IOException(path + " must not be writable by group or others, and the "
+                            + "permissions could not be changed. Make the supervisor user its owner "
+                            + "and run: chmod go-w " + path, e);
+                }
+            }
         }
 
         @Override
