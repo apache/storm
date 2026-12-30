@@ -21,7 +21,8 @@ package org.apache.storm.zookeeper;
 /**
  * Notified by a {@link LeaderElectorImp} when this process gains or loses leadership.
  *
- * <p>Callbacks are invoked on the leader elector's notification thread, one at a time.
+ * <p>Callbacks are invoked one at a time, possibly on a ZooKeeper client thread;
+ * implementations should not block for long.
  */
 public interface LeaderListener {
 

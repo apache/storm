@@ -160,8 +160,9 @@ public final class CuratorZkClient implements ZkClient {
     }
 
     /**
-     * Map a Curator connection state onto Storm's. An explicit switch so that a Curator upgrade
-     * adding a state fails loudly instead of being silently mis-mapped.
+     * Map a Curator connection state onto Storm's. An explicit switch so that a state added by a
+     * Curator upgrade is not silently mis-mapped. The exception for such a state is logged by
+     * Curator, and the event is not delivered to the listener.
      */
     static ConnectionState toStorm(
             org.apache.storm.shade.org.apache.curator.framework.state.ConnectionState state) {

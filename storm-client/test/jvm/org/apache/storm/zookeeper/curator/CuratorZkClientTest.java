@@ -177,9 +177,29 @@ public class CuratorZkClientTest {
     }
 
     @Test
-    public void syncDoesNotFail() throws Exception {
+    public void syncDoesNotThrowSynchronously() throws Exception {
         client.create("/s", null, CreateMode.PERSISTENT, null, false);
         client.sync("/s");
+        // sync is fire-and-forget, so a missing path is not reported either
+        client.sync("/missing");
+    }
+
+    @Test
+    public void connectionStateListenerReceivesMappedStates() throws Exception {
+        LinkedBlockingQueue<ConnectionState> states = new LinkedBlockingQueue<>();
+        client.addConnectionStateListener(states::add);
+        // wait for the connection, there is nothing to suspend before
+        client.exists("/", false);
+
+        server.restart();
+
+        ConnectionState first = states.poll(30, TimeUnit.SECONDS);
+        if (first == ConnectionState.CONNECTED) {
+            // may still be delivered, depending on when the client connected
+            first = states.poll(30, TimeUnit.SECONDS);
+        }
+        assertEquals(ConnectionState.SUSPENDED, first);
+        assertEquals(ConnectionState.RECONNECTED, states.poll(30, TimeUnit.SECONDS));
     }
 
     @Test

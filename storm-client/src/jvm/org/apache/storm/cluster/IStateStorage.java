@@ -216,8 +216,8 @@ public interface IStateStorage extends Closeable {
     void add_listener(ClusterStateListener listener);
 
     /**
-     * Force consistency on a path. Any writes committed on the path before this call will be
-     * completely propagated when it returns.
+     * Ask the store to bring a path up to date with all writes committed before this call. The
+     * request may be asynchronous, so the writes are not necessarily propagated when it returns.
      *
      * @param path The path to synchronize.
      */

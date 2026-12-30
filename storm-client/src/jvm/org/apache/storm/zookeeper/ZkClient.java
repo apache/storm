@@ -34,6 +34,8 @@ import org.apache.storm.shade.org.apache.zookeeper.data.Stat;
  * touching callers. Instances are obtained from
  * {@link ClientZookeeper#mkClient(java.util.Map, List, Object, String,
  * org.apache.storm.callback.WatcherCallBack, java.util.Map, org.apache.storm.cluster.DaemonType)}.
+ * Storm currently provides the only implementation, and leader election still requires it
+ * ({@code LeaderElectorImp} unwraps the Curator client).
  *
  * <p>Contract that every implementation must honour:
  * <ol>
