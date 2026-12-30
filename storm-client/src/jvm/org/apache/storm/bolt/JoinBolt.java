@@ -102,6 +102,9 @@ public class JoinBolt extends BaseWindowedBolt {
      * leftJoin(s2,k2, s1). leftJoin(s3,k3, s2);
      * Invalid ex:  new WindowedQueryBolt(s1,k1). leftJoin(s3,k3, s2). leftJoin(s2,k2, s1);
      *
+     * <p>Records without a match in newStream are emitted too. This includes the records in which
+     * the field of priorStream is null.
+     *
      * @param newStream Either a name of a stream or an upstream component
      * @param field     the field on which to perform the join
      */
@@ -294,19 +297,16 @@ public class JoinBolt extends BaseWindowedBolt {
                 probeKeyName);
         for (ResultRecord rec : probe.getRecords()) {
             Object probeKey = rec.getField(fieldSelector);
-            if (probeKey != null) {
-                ArrayList<Tuple> matchingBuildRecs = buildInput
-                        .get(probeKey); // ok if its return null
-                if (matchingBuildRecs != null && !matchingBuildRecs.isEmpty()) {
-                    for (Tuple matchingRec : matchingBuildRecs) {
-                        ResultRecord mergedRecord = new ResultRecord(rec, matchingRec, finalJoin);
-                        result.insert(mergedRecord);
-                    }
-                } else {
-                    ResultRecord mergedRecord = new ResultRecord(rec, null, finalJoin);
+            // a record without a key matches nothing, but a left join still has to emit it
+            ArrayList<Tuple> matchingBuildRecs = probeKey == null ? null : buildInput.get(probeKey);
+            if (matchingBuildRecs != null && !matchingBuildRecs.isEmpty()) {
+                for (Tuple matchingRec : matchingBuildRecs) {
+                    ResultRecord mergedRecord = new ResultRecord(rec, matchingRec, finalJoin);
                     result.insert(mergedRecord);
                 }
-
+            } else {
+                ResultRecord mergedRecord = new ResultRecord(rec, null, finalJoin);
+                result.insert(mergedRecord);
             }
         }
         return result;
@@ -378,9 +378,9 @@ public class JoinBolt extends BaseWindowedBolt {
                 }
             } else {
                 curr = ((Map) curr).get(fieldSelector.field[i]);
-                if (curr == null) {
-                    return null;
-                }
+            }
+            if (curr == null) {
+                return null;
             }
         }
         return curr;
