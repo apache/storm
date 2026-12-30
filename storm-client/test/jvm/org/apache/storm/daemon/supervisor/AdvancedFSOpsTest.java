@@ -26,7 +26,9 @@ import java.nio.file.FileSystems;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.attribute.PosixFilePermissions;
+import java.util.Arrays;
 import java.util.Collections;
+import java.util.OptionalLong;
 import org.apache.storm.Config;
 import org.apache.storm.utils.Utils;
 import org.junit.jupiter.api.Test;
@@ -73,6 +75,25 @@ public class AdvancedFSOpsTest {
 
         assertEquals(Files.getPosixFilePermissions(reference), Files.getPosixFilePermissions(metadata));
         assertEquals(0, trustedTmpDir.toFile().list().length);
+    }
+
+    @Test
+    public void testAtomicWriteUsesGroupOfDestinationDirectory() throws Exception {
+        assumeFalse(Utils.isOnWindows());
+        UnixSystem user = new UnixSystem();
+        // only a group that the current user is a member of can be set
+        OptionalLong otherGroup = Arrays.stream(user.getGroups()).filter(gid -> gid != user.getGid()).findFirst();
+        assumeTrue(otherGroup.isPresent());
+        int gid = (int) otherGroup.getAsLong();
+        Path trustedTmpDir = Files.createDirectory(tempDir.resolve("topology"));
+        Path portDir = Files.createDirectory(trustedTmpDir.resolve("6700"));
+        Files.setAttribute(portDir, "unix:gid", gid);
+        Path metadata = portDir.resolve("worker.yaml");
+
+        // the logviewer may only have access through this group
+        runAsUserOps().atomicWrite(metadata.toFile(), trustedTmpDir.toFile(), "metadata");
+
+        assertEquals(gid, Files.getAttribute(metadata, "unix:gid"));
     }
 
     @Test
