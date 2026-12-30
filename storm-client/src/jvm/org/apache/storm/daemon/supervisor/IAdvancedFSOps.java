@@ -39,6 +39,26 @@ public interface IAdvancedFSOps {
     void restrictDirectoryPermissions(File dir) throws IOException;
 
     /**
+     * Make sure that only the owner of a directory can create, replace or delete its entries, and
+     * that the owner is the current user or root. The read and traverse permissions stay as they
+     * are. A noop unless workers run as the user who submitted the topology.
+     *
+     * @param dir the directory to change permissions on
+     * @throws IOException if the directory can not be secured
+     */
+    void restrictWriteToOwner(File dir) throws IOException;
+
+    /**
+     * Make a directory that only the current user can write to. If workers run as the user who
+     * submitted the topology, an existing directory is only accepted if it is not a symbolic link
+     * and belongs to the current user. The parent has to be secured before.
+     *
+     * @param dir the directory to create
+     * @throws IOException if the directory can not be created or is not trusted
+     */
+    void forceMkdirTrusted(File dir) throws IOException;
+
+    /**
      * Move fromDir to toDir, and try to make it an atomic move if possible.
      *
      * @param fromDir what to move
@@ -216,6 +236,17 @@ public interface IAdvancedFSOps {
      * @throws IOException on any error
      */
     void dump(File location, String data) throws IOException;
+
+    /**
+     * Write data to a temporary file in a trusted directory and replace the
+     * destination without following the destination's final symbolic link.
+     *
+     * @param location the destination file
+     * @param trustedTmpDir a non-user-writable directory on the destination filesystem
+     * @param data the data to write
+     * @throws IOException on any error
+     */
+    void atomicWrite(File location, File trustedTmpDir, String data) throws IOException;
 
     /**
      * Read the contents of a file into a String.

@@ -697,6 +697,37 @@ static void close_layer_fds(oci_launch_cmd_ctx* ctx) {
   }
 }
 
+/**
+ * Create the file that a stdio stream of runc is redirected to.
+ *
+ * This runs as root while the artifacts directory belongs to the topology
+ * owner, so whatever is at the path is removed and the file is created
+ * exclusively. A link planted there is never followed.
+ *
+ * Returns the file descriptor or -1 on error.
+ */
+static int create_runc_output_file(int artifacts_dirfd, const char* container_id,
+    const char* suffix) {
+  char* name = NULL;
+  if (asprintf(&name, "runc-%s.%s", container_id, suffix) == -1) {
+    fputs("ERROR: Unable to allocate memory in create_runc_output_file\n", ERRORFILE);
+    return -1;
+  }
+
+  int fd = -1;
+  if (unlinkat(artifacts_dirfd, name, 0) == -1 && errno != ENOENT) {
+    fprintf(ERRORFILE, "ERROR: Failed to remove existing %s : %s\n", name, strerror(errno));
+  } else {
+    fd = openat(artifacts_dirfd, name, O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW | O_CLOEXEC,
+        S_IRUSR | S_IWUSR | S_IRGRP | S_IWGRP);
+    if (fd == -1) {
+      fprintf(ERRORFILE, "ERROR: Failed to create %s : %s\n", name, strerror(errno));
+    }
+  }
+  free(name);
+  return fd;
+}
+
 static void exec_runc(const char* container_id, const char* runc_config_path,
     const char* pid_file_path, const char* worker_artifacts_dir) {
   char* runc_path = get_value(OCI_RUNC_CONFIG_KEY);
@@ -740,22 +771,23 @@ static void exec_runc(const char* container_id, const char* runc_config_path,
   //The calling process will hang until the runc container terminates if it reads runc container's stdout
   //We redirect the stdout and stderr to files as a workaround.
   //There maybe a better way to solve this problem.
-  char* runc_out_file = concatenate("%s/runc-%s.out", "runc out file", 2, worker_artifacts_dir, container_id);
-  char* runc_err_file = concatenate("%s/runc-%s.err", "runc err file", 2, worker_artifacts_dir, container_id);
-
-  int fd_out = open(runc_out_file, O_WRONLY | O_TRUNC | O_CREAT, S_IRUSR | S_IWUSR | S_IRGRP | S_IWGRP);
-  if (fd_out == -1) {
-    fprintf(ERRORFILE, "ERROR: Failed to open %s\n", runc_out_file);
+  int artifacts_dirfd = open(worker_artifacts_dir,
+      O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC);
+  if (artifacts_dirfd == -1) {
+    fprintf(ERRORFILE, "ERROR: Failed to open artifacts directory %s : %s\n",
+        worker_artifacts_dir, strerror(errno));
     exit(ERROR_OPENING_FILE);
   }
 
-  int fd_err = open(runc_err_file, O_WRONLY | O_TRUNC | O_CREAT, S_IRUSR | S_IWUSR | S_IRGRP | S_IWGRP);
-  if (fd_err == -1) {
-    fprintf(ERRORFILE, "ERROR: Failed to open %s\n", runc_err_file);
+  int fd_out = create_runc_output_file(artifacts_dirfd, container_id, "out");
+  int fd_err = create_runc_output_file(artifacts_dirfd, container_id, "err");
+  if (fd_out == -1 || fd_err == -1) {
     exit(ERROR_OPENING_FILE);
   }
+  close(artifacts_dirfd);
 
-  fprintf(LOGFILE, "Redirecting STDOUT and STDERR to %s and %s\n", runc_out_file, runc_err_file);
+  fprintf(LOGFILE, "Redirecting STDOUT and STDERR to runc-%s.out and runc-%s.err in %s\n",
+      container_id, container_id, worker_artifacts_dir);
   //Flush everything before redirection
   fflush(LOGFILE);
   fflush(ERRORFILE);
@@ -764,11 +796,11 @@ static void exec_runc(const char* container_id, const char* runc_config_path,
   int save_err = dup(fileno(stderr));
 
   if (dup2(fd_out, fileno(stdout)) == -1) {
-    fprintf(ERRORFILE, "ERROR: Failed to redirect STDOUT to %s\n", runc_out_file);
+    fputs("ERROR: Failed to redirect STDOUT\n", ERRORFILE);
     exit(1);
   }
   if (dup2(fd_err, fileno(stderr)) == -1) {
-    fprintf(ERRORFILE, "ERROR: Failed to redirect STDERR to %s\n", runc_err_file);
+    fputs("ERROR: Failed to redirect STDERR\n", ERRORFILE);
     exit(1);
   }
 
@@ -838,12 +870,6 @@ int run_oci_container(oci_launch_cmd* olc, const char* worker_artifacts_dir) {
     goto cleanup;
   }
 
-  runc_config_path = write_oci_runc_config(olc, ctx->upper.mount_path, work_dir);
-  if (runc_config_path == NULL) {
-    fputs("ERROR: write_oci_runc_config Failed\n", ERRORFILE);
-    goto cleanup;
-  }
-
   if (seteuid(0) != 0) {
     fputs("ERROR: Unable to become root\n", ERRORFILE);
     goto cleanup;
@@ -851,6 +877,16 @@ int run_oci_container(oci_launch_cmd* olc, const char* worker_artifacts_dir) {
 
   if (!mount_container_rootfs(ctx)) {
     fputs("ERROR: mount_container_rootfs Failed\n", ERRORFILE);
+    goto umount_and_cleanup;
+  }
+
+  // The worker directory is writable by the topology owner. Keep the runc
+  // bundle in the root-owned runtime tree so config.json cannot be replaced
+  // between its creation and runc reopening it.
+  runc_config_path = write_oci_runc_config(olc, ctx->upper.mount_path,
+      ctx->upper.top_path);
+  if (runc_config_path == NULL) {
+    fputs("ERROR: write_oci_runc_config Failed\n", ERRORFILE);
     goto umount_and_cleanup;
   }
 

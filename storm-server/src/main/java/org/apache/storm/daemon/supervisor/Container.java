@@ -22,7 +22,6 @@ import com.codahale.metrics.Meter;
 import com.codahale.metrics.Timer;
 import java.io.File;
 import java.io.IOException;
-import java.io.Writer;
 import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -289,6 +288,7 @@ public abstract class Container implements Killable {
         ops.forceMkdir(new File(ConfigUtils.workerTmpRoot(conf, workerId)));
         ops.forceMkdir(new File(ConfigUtils.workerHeartbeatsRoot(conf, workerId)));
 
+        secureArtifactsParentDirs();
         File workerArtifacts = new File(ConfigUtils.workerArtifactsRoot(conf, topologyId, port));
         if (!ops.fileExists(workerArtifacts)) {
             ops.forceMkdir(workerArtifacts);
@@ -300,6 +300,28 @@ public abstract class Container implements Killable {
         saveWorkerUser(user);
         createArtifactsLink();
         createBlobstoreLinks();
+    }
+
+    /**
+     * The port directory belongs to the topology owner. The directories above it must only be
+     * writable by the supervisor, otherwise the port directory could be replaced as a whole. The
+     * root comes first, as nothing below it can be trusted before.
+     */
+    private void secureArtifactsParentDirs() throws IOException {
+        File root = new File(ConfigUtils.workerArtifactsRoot(conf));
+        ops.forceMkdir(root);
+        ops.restrictWriteToOwner(root);
+        ops.forceMkdirTrusted(new File(ConfigUtils.workerArtifactsRoot(conf, topologyId)));
+
+        // A link may be left from a time when the topology directory was writable by others.
+        File portDir = new File(ConfigUtils.workerArtifactsRoot(conf, topologyId, port));
+        if (runAsUser() && Files.isSymbolicLink(portDir.toPath())) {
+            throw new IOException(portDir + " must not be a symbolic link");
+        }
+    }
+
+    private boolean runAsUser() {
+        return ObjectReader.getBoolean(conf.get(Config.SUPERVISOR_RUN_WORKER_AS_USER), false);
     }
 
     /**
@@ -346,8 +368,17 @@ public abstract class Container implements Killable {
         File file = ServerConfigUtils.getLogMetaDataFile(conf, topologyId, port);
 
         Yaml yaml = new Yaml();
-        try (Writer writer = ops.getWriter(file)) {
-            yaml.dump(data, writer);
+        // The port directory belongs to the topology owner, its parent to the supervisor.
+        File trustedTmpDir = new File(ConfigUtils.workerArtifactsRoot(conf, topologyId));
+        try {
+            ops.atomicWrite(file, trustedTmpDir, yaml.dump(data));
+        } catch (IOException e) {
+            if (!runAsUser()) {
+                throw e;
+            }
+            // The topology owner can make this fail, e.g. by putting a directory in place of the
+            // file. That must not take down the supervisor and the workers of other users.
+            LOG.error("Could not write log metadata {} for worker {}", file, workerId, e);
         }
     }
 

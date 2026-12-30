@@ -26,7 +26,6 @@ import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.FileReader;
-import java.io.FileWriter;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
@@ -40,6 +39,7 @@ import java.nio.file.InvalidPathException;
 import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
 import java.nio.file.Paths;
+import java.nio.file.StandardOpenOption;
 import java.nio.file.attribute.PosixFilePermission;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -275,6 +275,21 @@ public class ServerUtils {
     }
 
     /**
+     * Open a writer for a new file in a directory that may belong to the topology owner. Whatever
+     * is at the path is removed first and the file is then created exclusively, so a symbolic link
+     * at the path is never followed.
+     *
+     * @param path the file to create
+     * @return a writer for the new file
+     * @throws IOException on any error, also if someone else created the path again in the meantime
+     */
+    public static BufferedWriter newWriterWithoutFollowingLinks(Path path) throws IOException {
+        Files.deleteIfExists(path);
+        return Files.newBufferedWriter(path, StandardOpenOption.CREATE_NEW,
+            StandardOpenOption.WRITE);
+    }
+
+    /**
      * Writes a posix shell script file to be executed in its own process.
      *
      * @param dir         the directory under which the script is to be written
@@ -299,7 +314,7 @@ public class ServerUtils {
     public static String writeScript(String dir, List<String> command,
                                      Map<String, String> environment, String umask) throws IOException {
         String path = scriptFilePath(dir);
-        try (BufferedWriter out = new BufferedWriter(new FileWriter(path))) {
+        try (BufferedWriter out = newWriterWithoutFollowingLinks(Paths.get(path))) {
             out.write("#!/bin/bash");
             out.newLine();
             if (environment != null) {

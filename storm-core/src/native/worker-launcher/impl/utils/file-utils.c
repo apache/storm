@@ -118,21 +118,15 @@ char* read_file_to_string_as_wl_user(const char* filename) {
 }
 
 /**
- * Write a sequence of bytes to a new file as the worker-launcher user.
+ * Write a sequence of bytes to a new file as the current effective user.
  *
  * Returns true on success or false on error.
  */
-bool write_file_as_wl(const char* path, const void* data, size_t count) {
-   bool result = false;
+bool write_file(const char* path, const void* data, size_t count) {
+  bool result = false;
   int fd = -1;
-  uid_t orig_user = geteuid();
-  gid_t orig_group = getegid();
-  if (change_effective_user_to_wl() != 0) {
-    fputs("ERROR: error changing to worker-launcher user and group\n", ERRORFILE);
-    return false;
-  }
-
-  fd = open(path, O_CREAT | O_EXCL | O_WRONLY, S_IRUSR | S_IWUSR);
+  fd = open(path, O_CREAT | O_EXCL | O_WRONLY | O_NOFOLLOW | O_CLOEXEC,
+      S_IRUSR | S_IWUSR);
   if (fd == -1) {
     fprintf(ERRORFILE, "ERROR: error creating %s : %s\n", path, strerror(errno));
     goto cleanup;
@@ -157,11 +151,6 @@ cleanup:
       fprintf(ERRORFILE, "ERROR: error writing to %s : %s\n", path, strerror(errno));
       result = false;
     }
-  }
-
-  if (change_effective_user(orig_user, orig_group) != 0) {
-    fputs("ERROR: cannot restore original user/group\n", ERRORFILE);
-    result = false;
   }
 
   return result;

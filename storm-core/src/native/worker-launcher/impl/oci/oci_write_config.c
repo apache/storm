@@ -452,8 +452,9 @@ char* write_oci_runc_config(const oci_launch_cmd* olc, const char* rootfs_path, 
     return NULL;
   }
 
-  bool write_ok = write_file_as_wl(runc_config_path, config_data,
-      strlen(config_data));
+  // runc reopens config.json by pathname. Keep it owned by the current
+  // privileged user in a bundle directory the topology user cannot modify.
+  bool write_ok = write_file(runc_config_path, config_data, strlen(config_data));
   free(config_data);
   if (!write_ok) {
     free(runc_config_path);

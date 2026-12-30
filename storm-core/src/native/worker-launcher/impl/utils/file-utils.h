@@ -38,11 +38,12 @@ char* read_file_to_string(const char* filename);
 char* read_file_to_string_as_wl_user(const char* filename);
 
 /**
- * Write a sequence of bytes to a new file as the worker-launcher user.
+ * Write a sequence of bytes to a new file as the current effective user.
+ * Fails if anything exists at the path, including a symbolic link.
  *
  * Returns true on success or false on error.
  */
-bool write_file_as_wl(const char* path, const void* data, size_t count);
+bool write_file(const char* path, const void* data, size_t count);
 
 /**
  * Returns concatenated directory and file combination.
