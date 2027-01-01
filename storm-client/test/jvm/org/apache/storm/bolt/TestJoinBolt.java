@@ -18,6 +18,7 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import org.apache.storm.task.GeneralTopologyContext;
@@ -292,8 +293,88 @@ public class TestJoinBolt {
         bolt.prepare(null, null, collector);
         bolt.execute(window);
         printResults(collector);
-        assertEquals(stores.length + 1, collector.actualResults
-                .size()); // stores.length+1 as 2 users in Bengaluru
+        // users without a store have nothing to join the cities on, but they are still emitted
+        assertEquals(Arrays.asList(
+                Arrays.asList("roshan", "store1", "san jose", "US"),
+                Arrays.asList("harsha", "store2", "santa clara", "US"),
+                Arrays.asList("siva", "store3", "dublin", "US"),
+                Arrays.asList("hugo", "store4", "san mateo", "US"),
+                Arrays.asList("suresh", null, "sunnyvale", null),
+                Arrays.asList("guru", null, "palo alto", null),
+                Arrays.asList("arun", "store5", "bengaluru", "India"),
+                Arrays.asList("satish", null, "mumbai", null),
+                Arrays.asList("mani", "store5", "bengaluru", "India"),
+                Arrays.asList("priyank", null, "seattle", null)), collector.actualResults);
+    }
+
+    @Test
+    public void testInnerJoinAfterLeftJoin() throws Exception {
+        ArrayList<Tuple> userStream = makeStream("users", userFields, users, "usersSpout");
+        ArrayList<Tuple> storesStream = makeStream("stores", storeFields, stores, "storesSpout");
+        ArrayList<Tuple> cityStream = makeStream("cities", cityFields, cities, "citiesSpout");
+
+        TupleWindow window = makeTupleWindow(userStream, cityStream, storesStream);
+
+        JoinBolt bolt = new JoinBolt(JoinBolt.Selector.STREAM, "users", "city")
+                .leftJoin("stores", "city", "users")
+                .join("cities", "cityName", "stores")
+                .select("name,storeName,city,country");
+
+        MockCollector collector = new MockCollector();
+        bolt.prepare(null, null, collector);
+        bolt.execute(window);
+        // the inner join drops the users without a store
+        assertEquals(stores.length + 1, collector.actualResults.size());
+    }
+
+    @Test
+    public void testNullJoinKey() throws Exception {
+        Object[][] usersWithNullCity = {{1, "roshan", "san jose"}, {2, "harsha", null}};
+        Object[][] storesWithNullCity = {{1, "store1", "san jose"}, {2, "store2", null}};
+        TupleWindow window = makeTupleWindow(
+                makeStream("users", userFields, usersWithNullCity, "usersSpout"),
+                makeStream("stores", storeFields, storesWithNullCity, "storesSpout"));
+
+        JoinBolt leftJoin = new JoinBolt(JoinBolt.Selector.STREAM, "users", "city")
+                .leftJoin("stores", "city", "users")
+                .select("name,storeName");
+        MockCollector collector = new MockCollector();
+        leftJoin.prepare(null, null, collector);
+        leftJoin.execute(window);
+        // null keys do not match each other
+        assertEquals(Arrays.asList(
+                Arrays.asList("roshan", "store1"),
+                Arrays.asList("harsha", null)), collector.actualResults);
+
+        JoinBolt innerJoin = new JoinBolt(JoinBolt.Selector.STREAM, "users", "city")
+                .join("stores", "city", "users")
+                .select("name,storeName");
+        collector = new MockCollector();
+        innerJoin.prepare(null, null, collector);
+        innerJoin.execute(window);
+        assertEquals(Arrays.asList(Arrays.asList("roshan", "store1")), collector.actualResults);
+    }
+
+    @Test
+    public void testLeftJoinOnNestedKeyOfNullMap() throws Exception {
+        String[] fields = {"name", "address"};
+        Object[][] people = {
+                {"roshan", Collections.singletonMap("city", "san jose")},
+                {"harsha", null}
+        };
+        TupleWindow window = makeTupleWindow(
+                makeStream("people", fields, people, "peopleSpout"),
+                makeStream("stores", storeFields, stores, "storesSpout"));
+
+        JoinBolt bolt = new JoinBolt(JoinBolt.Selector.STREAM, "people", "address.city")
+                .leftJoin("stores", "city", "people")
+                .select("name,storeName");
+        MockCollector collector = new MockCollector();
+        bolt.prepare(null, null, collector);
+        bolt.execute(window);
+        assertEquals(Arrays.asList(
+                Arrays.asList("roshan", "store1"),
+                Arrays.asList("harsha", null)), collector.actualResults);
     }
 
     @Test

@@ -56,6 +56,10 @@ deep where `outer` and `inner` are of type `Map`.
 
 Stream name prefix is not allowed for the fields in any of the join() arguments, but nested fields are supported. 
 
+As in SQL, `leftJoin()` keeps every record joined so far. If the new stream has no match for it, fields selected from that
+stream (for example `spout4:key4`) are `null` in the output. This also applies to records in which the field to join on is
+`null`, for example because an earlier `leftJoin()` found no match for them.
+
 The call to `withTumblingWindow()` above, configures the join window to be a 10 minute tumbling window. Since `JoinBolt` 
 is a Windowed Bolt, we can also use the `withWindow` method to configure it as a sliding window (see tips section below). 
 
