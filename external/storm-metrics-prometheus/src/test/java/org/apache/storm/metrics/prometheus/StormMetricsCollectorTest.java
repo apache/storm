@@ -68,6 +68,29 @@ class StormMetricsCollectorTest {
         assertEquals(new Name("storm_send_iconnection_lostOnSend",
                         Labels.of("remote_host", "10.0.0.5", "remote_port", "6700")),
                 StormMetricsCollector.parse("__send-iconnection-lostOnSend-10.0.0.5:6700", null));
+        assertEquals(new Name("storm_recv_iconnection_enqueued",
+                        Labels.of("remote_host", "127.0.0.1", "remote_port", "6700")),
+                StormMetricsCollector.parse("__recv-iconnection-enqueued-127.0.0.1:6700", null));
+        assertEquals(new Name("storm_recv_iconnection_enqueued",
+                        Labels.of("remote_host", "worker-2.example.com", "remote_port", "6701")),
+                StormMetricsCollector.parse(
+                        "__recv-iconnection-enqueued-worker-2.example.com:6701", null));
+        assertEquals(new Name("storm_recv_iconnection_enqueued",
+                        Labels.of("remote_host", "2001:db8::1", "remote_port", "6700")),
+                StormMetricsCollector.parse(
+                        "__recv-iconnection-enqueued-[2001:db8::1]:6700", null));
+        assertEquals(new Name("storm_recv_iconnection_enqueued",
+                        Labels.of("remote_host", "2001:db8::1", "remote_port", "6700")),
+                StormMetricsCollector.parse(
+                        "__recv-iconnection-enqueued-2001:db8::1:6700", null));
+        assertEquals(new Name("storm_recv_iconnection_deserializationFailures", Labels.EMPTY),
+                StormMetricsCollector.parse("__recv-iconnection-deserializationFailures", null));
+        assertEquals(new Name("storm_recv_iconnection_messageBytes",
+                        Labels.of("source_task", "10", "dest_task", "20")),
+                StormMetricsCollector.parse("__recv-iconnection-messageBytes-10-20", null));
+        assertEquals(new Name("storm_recv_iconnection_messageBytes",
+                        Labels.of("source_task", "-1", "dest_task", "20")),
+                StormMetricsCollector.parse("__recv-iconnection-messageBytes--1-20", null));
     }
 
     @Test

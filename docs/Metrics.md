@@ -288,21 +288,12 @@ The System Bolt `__system` provides lots of metrics for different worker wide th
 Be aware that the `__system` bolt is an actual bolt so regular bolt metrics described above also will be reported for it.
 
 ##### Receive (NettyServer)
-`__recv-iconnection` reports stats for the netty server on the worker.  This is what gets messages from other workers.  It is of the form
 
-```
-{
-    "dequeuedMessages": 0,
-    "enqueued": {
-      "/127.0.0.1:49952": 389951
-    },
-    "deserializationFailures": 0
-}
-```
+The `__recv-iconnection` metrics report stats for the netty server on the worker.  This is what gets messages from other workers.  All `__recv-iconnection` gauges are cumulative and do not reset when read.  The metrics reported are:
 
-`dequeuedMessages` is a throwback to older code where there was an internal queue between the server and the bolts/spouts.  That is no longer the case and the value can be ignored.
-`enqueued` is a map between the address of the remote worker and the number of tuples that were sent from it to this worker.
-`deserializationFailures` is the number of incoming messages that failed to deserialize and were dropped. When `topology.tuple.deserialization.strict.enable` is set, deserialization failures are not dropped or counted; they terminate the worker instead.
+ * `__recv-iconnection-enqueued-HOST:PORT` the number of messages that were sent from the remote worker at `HOST:PORT` to this worker.
+ * `__recv-iconnection-deserializationFailures` the number of incoming messages that failed to deserialize and were dropped. When `topology.tuple.deserialization.strict.enable` is set, deserialization failures are not dropped or counted; they terminate the worker instead.
+ * `__recv-iconnection-messageBytes-SOURCE_TASK-DEST_TASK` (when `topology.serialized.message.size.metrics` is enabled) the serialized byte count of messages received from `SOURCE_TASK` destined for `DEST_TASK`.
 
 ##### Send (Netty Client)
 

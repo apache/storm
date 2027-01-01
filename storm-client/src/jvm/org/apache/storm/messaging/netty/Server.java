@@ -12,16 +12,18 @@
 
 package org.apache.storm.messaging.netty;
 
+import com.codahale.metrics.Gauge;
+import com.codahale.metrics.Metric;
 import java.net.InetSocketAddress;
 import java.util.Collection;
 import java.util.Collections;
-import java.util.HashMap;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ThreadFactory;
-import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.Supplier;
 import org.apache.storm.Config;
 import org.apache.storm.grouping.Load;
@@ -29,8 +31,8 @@ import org.apache.storm.messaging.ConnectionWithStatus;
 import org.apache.storm.messaging.DeserializingConnectionCallback;
 import org.apache.storm.messaging.IConnectionCallback;
 import org.apache.storm.messaging.TaskMessage;
-import org.apache.storm.metric.api.IMetric;
-import org.apache.storm.metric.api.IStatefulObject;
+import org.apache.storm.metric.api.IMetricsRegistrant;
+import org.apache.storm.metrics2.StormMetricRegistry;
 import org.apache.storm.serialization.KryoValuesSerializer;
 import org.apache.storm.shade.io.netty.bootstrap.ServerBootstrap;
 import org.apache.storm.shade.io.netty.buffer.PooledByteBufAllocator;
@@ -44,11 +46,12 @@ import org.apache.storm.shade.io.netty.channel.nio.NioEventLoopGroup;
 import org.apache.storm.shade.io.netty.channel.socket.nio.NioServerSocketChannel;
 import org.apache.storm.shade.io.netty.handler.ssl.SslContext;
 import org.apache.storm.shade.io.netty.util.concurrent.GlobalEventExecutor;
+import org.apache.storm.task.TopologyContext;
 import org.apache.storm.utils.ObjectReader;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-class Server extends ConnectionWithStatus implements IStatefulObject, ISaslServer {
+class Server extends ConnectionWithStatus implements IMetricsRegistrant, ISaslServer {
 
     public static final int LOAD_METRICS_TASK_ID = -1;
 
@@ -56,9 +59,12 @@ class Server extends ConnectionWithStatus implements IStatefulObject, ISaslServe
     private final EventLoopGroup bossEventLoopGroup;
     private final EventLoopGroup workerEventLoopGroup;
     private final ServerBootstrap bootstrap;
-    private final ConcurrentHashMap<String, AtomicInteger> messagesEnqueued =
+    private final ConcurrentHashMap<String, AtomicLong> messagesEnqueued =
             new ConcurrentHashMap<>();
-    private final AtomicInteger messagesDequeued = new AtomicInteger(0);
+    private final Set<String> registeredEnqueuedRemotes = ConcurrentHashMap.newKeySet();
+    private final Set<Metric> registeredMetrics = ConcurrentHashMap.newKeySet();
+    private final StormMetricRegistry metricRegistry;
+    private volatile TopologyContext topologyContext;
     private final int boundPort;
     private final Map<String, Object> topoConf;
     private final int port;
@@ -82,7 +88,13 @@ class Server extends ConnectionWithStatus implements IStatefulObject, ISaslServe
      */
     Server(Map<String, Object> topoConf, int port, IConnectionCallback cb,
             Supplier<Object> newConnectionResponse) {
+        this(topoConf, port, cb, newConnectionResponse, null);
+    }
+
+    Server(Map<String, Object> topoConf, int port, IConnectionCallback cb,
+            Supplier<Object> newConnectionResponse, StormMetricRegistry metricRegistry) {
         this.topoConf = topoConf;
+        this.metricRegistry = metricRegistry;
         this.isNettyAuthRequired = (Boolean) topoConf
                 .get(Config.STORM_MESSAGING_NETTY_AUTHENTICATION);
         this.port = port;
@@ -134,21 +146,35 @@ class Server extends ConnectionWithStatus implements IStatefulObject, ISaslServe
         }
     }
 
+    private static String normalizeRemote(String remote) {
+        if (remote != null && remote.startsWith("/")) {
+            return remote.substring(1);
+        }
+        return remote;
+    }
+
     private void addReceiveCount(String from, int amount) {
-        // This is possibly lossy in the case where a value is deleted
-        // because it has received no messages over the metrics collection
-        // period and new messages are starting to come in.  This is
-        // because I don't want the overhead of a synchronize just to have
-        // the metric be absolutely perfect.
-        AtomicInteger i = messagesEnqueued.get(from);
-        if (i == null) {
-            i = new AtomicInteger(amount);
-            AtomicInteger prev = messagesEnqueued.putIfAbsent(from, i);
-            if (prev != null) {
-                prev.addAndGet(amount);
+        if (from == null || closing) {
+            return;
+        }
+        String remoteKey = normalizeRemote(from);
+        AtomicLong count = messagesEnqueued.computeIfAbsent(remoteKey, k -> new AtomicLong(0L));
+        count.addAndGet(amount);
+        registerEnqueuedGaugeIfNeeded(remoteKey, count);
+    }
+
+    private void registerEnqueuedGaugeIfNeeded(String remoteKey, AtomicLong count) {
+        TopologyContext context = this.topologyContext;
+        if (!closing && context != null && registeredEnqueuedRemotes.add(remoteKey)) {
+            Gauge<Long> gauge = context.registerGauge("__recv-iconnection-enqueued-" + remoteKey,
+                    count::get);
+            if (gauge != null) {
+                registeredMetrics.add(gauge);
+                if (closing && metricRegistry != null) {
+                    metricRegistry.deregister(Collections.singleton(gauge));
+                    registeredMetrics.remove(gauge);
+                }
             }
-        } else {
-            i.addAndGet(amount);
         }
     }
 
@@ -174,9 +200,26 @@ class Server extends ConnectionWithStatus implements IStatefulObject, ISaslServe
     @Override
     public void close() {
         closing = true;
+        topologyContext = null;
         allChannels.close().awaitUninterruptibly();
         workerEventLoopGroup.shutdownGracefully().awaitUninterruptibly();
         bossEventLoopGroup.shutdownGracefully().awaitUninterruptibly();
+        if (cb instanceof DeserializingConnectionCallback) {
+            ((DeserializingConnectionCallback) cb).close();
+        }
+        if (metricRegistry != null) {
+            if (!registeredMetrics.isEmpty()) {
+                metricRegistry.deregister(registeredMetrics);
+                registeredMetrics.clear();
+            }
+            if (cb instanceof DeserializingConnectionCallback) {
+                Set<Metric> cbMetrics = ((DeserializingConnectionCallback) cb)
+                        .getRegisteredMetrics();
+                if (!cbMetrics.isEmpty()) {
+                    metricRegistry.deregister(cbMetrics);
+                }
+            }
+        }
     }
 
     @Override
@@ -238,39 +281,17 @@ class Server extends ConnectionWithStatus implements IStatefulObject, ISaslServe
     }
 
     @Override
-    public Object getState() {
-        LOG.debug("Getting metrics for server on port {}", port);
-        HashMap<String, Object> ret = new HashMap<>();
-        ret.put("dequeuedMessages", messagesDequeued.getAndSet(0));
-        HashMap<String, Integer> enqueued = new HashMap<>();
-        Iterator<Map.Entry<String, AtomicInteger>> it = messagesEnqueued.entrySet().iterator();
-        while (it.hasNext()) {
-            Map.Entry<String, AtomicInteger> ent = it.next();
-            // Yes we can delete something that is not 0 because of races, but that is OK for
-            // metrics
-            AtomicInteger i = ent.getValue();
-            if (i.get() == 0) {
-                it.remove();
-            } else {
-                enqueued.put(ent.getKey(), i.getAndSet(0));
-            }
+    public void registerMetrics(TopologyContext topoContext, Map<String, Object> topoConf) {
+        if (closing || topoContext == null) {
+            return;
         }
-        ret.put("enqueued", enqueued);
-
-        if (cb instanceof DeserializingConnectionCallback) {
-            DeserializingConnectionCallback callback = (DeserializingConnectionCallback) cb;
-            ret.put("deserializationFailures", callback.getAndResetDeserializationFailures());
+        this.topologyContext = topoContext;
+        for (Map.Entry<String, AtomicLong> entry : messagesEnqueued.entrySet()) {
+            registerEnqueuedGaugeIfNeeded(entry.getKey(), entry.getValue());
         }
-
-        // Report messageSizes metric, if enabled (non-null).
-        if (cb instanceof IMetric) {
-            Object metrics = ((IMetric) cb).getValueAndReset();
-            if (metrics instanceof Map) {
-                ret.put("messageBytes", metrics);
-            }
+        if (cb instanceof IMetricsRegistrant) {
+            ((IMetricsRegistrant) cb).registerMetrics(topoContext, topoConf);
         }
-
-        return ret;
     }
 
     /**

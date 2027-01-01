@@ -86,7 +86,10 @@ class StormMetricsCollector implements MultiCollector {
     private static final String STORM_PREFIX = "__";
 
     /** Netty client gauges, suffixed with the remote host and port. */
-    private static final String ICONNECTION_PREFIX = "send-iconnection-";
+    private static final String SEND_ICONNECTION_PREFIX = "send-iconnection-";
+
+    /** Netty server gauges, suffixed with the remote host/port or task pair. */
+    private static final String RECV_ICONNECTION_PREFIX = "recv-iconnection-";
 
     /**
      * Storm registers a gauge with this suffix next to each of its counters. Prometheus computes
@@ -195,14 +198,38 @@ class StormMetricsCollector implements MultiCollector {
                     labels = Labels.of("source_component", base.substring(dash + 1));
                     base = base.substring(0, dash);
                 }
-            } else if (stream == null && base.startsWith(ICONNECTION_PREFIX)) {
-                // e.g. __send-iconnection-sent-worker2.example.com:6701
-                int dash = base.indexOf('-', ICONNECTION_PREFIX.length());
-                int colon = base.lastIndexOf(':');
-                if (dash > 0 && colon > dash + 1) {
-                    labels = Labels.of("remote_host", base.substring(dash + 1, colon),
-                            "remote_port", base.substring(colon + 1));
-                    base = base.substring(0, dash);
+            } else if (stream == null && (base.startsWith(SEND_ICONNECTION_PREFIX)
+                    || base.startsWith(RECV_ICONNECTION_PREFIX))) {
+                int prefixLen = base.startsWith(SEND_ICONNECTION_PREFIX)
+                        ? SEND_ICONNECTION_PREFIX.length()
+                        : RECV_ICONNECTION_PREFIX.length();
+                int dash = base.indexOf('-', prefixLen);
+                if (dash > 0) {
+                    String metricBase = base.substring(0, dash);
+                    String suffix = base.substring(dash + 1);
+                    if ("recv-iconnection-messageBytes".equals(metricBase)) {
+                        // e.g. __recv-iconnection-messageBytes-10-20
+                        int taskDash = suffix.lastIndexOf('-');
+                        if (taskDash > 0 && taskDash < suffix.length() - 1) {
+                            labels = Labels.of("source_task", suffix.substring(0, taskDash),
+                                    "dest_task", suffix.substring(taskDash + 1));
+                            base = metricBase;
+                        }
+                    } else {
+                        // e.g. __send-iconnection-sent-worker2.example.com:6701
+                        // or __recv-iconnection-enqueued-127.0.0.1:6700
+                        int colon = suffix.lastIndexOf(':');
+                        if (colon > 0 && colon < suffix.length() - 1) {
+                            String remoteHost = suffix.substring(0, colon);
+                            if (remoteHost.startsWith("[") && remoteHost.endsWith("]")
+                                    && remoteHost.length() > 2) {
+                                remoteHost = remoteHost.substring(1, remoteHost.length() - 1);
+                            }
+                            labels = Labels.of("remote_host", remoteHost,
+                                    "remote_port", suffix.substring(colon + 1));
+                            base = metricBase;
+                        }
+                    }
                 }
             }
             return new Name("storm_" + sanitize(base), labels);

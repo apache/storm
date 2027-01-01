@@ -12,23 +12,29 @@
 
 package org.apache.storm.messaging;
 
+import com.codahale.metrics.Gauge;
+import com.codahale.metrics.Metric;
 import com.esotericsoftware.kryo.KryoException;
 import java.io.IOException;
 import java.nio.BufferUnderflowException;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicLong;
 import org.apache.storm.Config;
 import org.apache.storm.daemon.worker.WorkerState;
 import org.apache.storm.metric.api.IMetric;
+import org.apache.storm.metric.api.IMetricsRegistrant;
 import org.apache.storm.serialization.KryoTupleDeserializer;
 import org.apache.storm.task.GeneralTopologyContext;
+import org.apache.storm.task.TopologyContext;
 import org.apache.storm.tracing.TupleTracer;
 import org.apache.storm.tuple.AddressedTuple;
 import org.apache.storm.tuple.Tuple;
@@ -39,7 +45,7 @@ import org.slf4j.LoggerFactory;
 /**
  * A class that is called when a TaskMessage arrives.
  */
-public class DeserializingConnectionCallback implements IConnectionCallback, IMetric {
+public class DeserializingConnectionCallback implements IConnectionCallback, IMetric, IMetricsRegistrant {
     private static final Logger LOG = LoggerFactory
             .getLogger(DeserializingConnectionCallback.class);
 
@@ -83,6 +89,11 @@ public class DeserializingConnectionCallback implements IConnectionCallback, IMe
     private final boolean sizeMetricsEnabled;
     private final ConcurrentHashMap<String, AtomicLong> byteCounts = new ConcurrentHashMap<>();
     private final AtomicLong deserializationFailures = new AtomicLong(0L);
+    private final AtomicBoolean deserializationFailuresRegistered = new AtomicBoolean(false);
+    private final Set<String> registeredByteCountKeys = ConcurrentHashMap.newKeySet();
+    private final Set<Metric> registeredMetrics = ConcurrentHashMap.newKeySet();
+    private volatile TopologyContext topologyContext;
+    private volatile boolean closed = false;
 
     // Log-limit counters are separate from the deserializationFailures metric: metric reads
     // reset that counter, which would restart the limits.
@@ -194,11 +205,59 @@ public class DeserializingConnectionCallback implements IConnectionCallback, IMe
     }
 
     /**
+     * Returns the number of messages dropped because deserialization failed.
+     */
+    public long getDeserializationFailures() {
+        return deserializationFailures.get();
+    }
+
+    /**
      * Returns the number of messages dropped because deserialization failed since the last call,
      * and resets the count.
      */
     public long getAndResetDeserializationFailures() {
         return deserializationFailures.getAndSet(0L);
+    }
+
+    @Override
+    public void registerMetrics(TopologyContext topoContext, Map<String, Object> topoConf) {
+        if (closed || topoContext == null) {
+            return;
+        }
+        if (deserializationFailuresRegistered.compareAndSet(false, true)) {
+            Gauge<Long> gauge = topoContext.registerGauge(
+                    "__recv-iconnection-deserializationFailures",
+                    this::getDeserializationFailures);
+            if (gauge != null) {
+                registeredMetrics.add(gauge);
+            }
+        }
+        if (sizeMetricsEnabled) {
+            this.topologyContext = topoContext;
+            for (Map.Entry<String, AtomicLong> entry : byteCounts.entrySet()) {
+                registerMessageBytesGaugeIfNeeded(entry.getKey(), entry.getValue());
+            }
+        }
+    }
+
+    public void close() {
+        closed = true;
+        topologyContext = null;
+    }
+
+    public Set<Metric> getRegisteredMetrics() {
+        return Collections.unmodifiableSet(new HashSet<>(registeredMetrics));
+    }
+
+    private void registerMessageBytesGaugeIfNeeded(String key, AtomicLong count) {
+        TopologyContext ctx = this.topologyContext;
+        if (!closed && ctx != null && registeredByteCountKeys.add(key)) {
+            Gauge<Long> gauge = ctx.registerGauge("__recv-iconnection-messageBytes-" + key,
+                    count::get);
+            if (gauge != null) {
+                registeredMetrics.add(gauge);
+            }
+        }
     }
 
     /**
@@ -212,7 +271,9 @@ public class DeserializingConnectionCallback implements IConnectionCallback, IMe
             int dest = message.task();
             int len = message.message().length;
             String key = Integer.toString(sourceTaskId) + "-" + Integer.toString(dest);
-            byteCounts.computeIfAbsent(key, k -> new AtomicLong(0L)).addAndGet(len);
+            AtomicLong count = byteCounts.computeIfAbsent(key, k -> new AtomicLong(0L));
+            count.addAndGet(len);
+            registerMessageBytesGaugeIfNeeded(key, count);
         }
     }
 
