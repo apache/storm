@@ -147,7 +147,7 @@
         <hdrhistogram.version>2.2.2</hdrhistogram.version>
         <hamcrest.version>3.0</hamcrest.version>
         <jedis.version>8.1.0</jedis.version>
-        <activemq.version>6.4.0</activemq.version>
+        <activemq.version>6.4.1</activemq.version>
         <commons-logging.version>1.4.0</commons-logging.version>
 
         <jackson.version>2.22.4</jackson.version>
