@@ -313,7 +313,7 @@ public class FluxBuilder {
         return null;
     }
 
-    private static String toSetterName(String name) {
+    static String toSetterName(String name) {
         return "set" + name.substring(0, 1).toUpperCase(Locale.ROOT) + name.substring(1, name.length());
     }
 
