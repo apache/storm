@@ -23,7 +23,13 @@ updates:
     schedule:
       interval: monthly
       time: '04:00'
-    open-pull-requests-limit: 40
+    open-pull-requests-limit: 20
+    # Majors get their own PR, as they are more likely to need changes
+    groups:
+      maven-minor-and-patch:
+        update-types:
+          - "minor"
+          - "patch"
 
   - package-ecosystem: npm
     directory: "/storm-webapp"
@@ -31,6 +37,12 @@ updates:
       interval: monthly
       time: '04:00'
     open-pull-requests-limit: 20
+    # Majors get their own PR, as they are more likely to need changes
+    groups:
+      npm-minor-and-patch:
+        update-types:
+          - "minor"
+          - "patch"
 
   - package-ecosystem: "github-actions"
     directory: "/"
