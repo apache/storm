@@ -13,34 +13,34 @@
   },
   "dependencies": {
     "bootstrap": "5.3.9",
-    "cytoscape": "3.35.0",
+    "cytoscape": "3.35.1",
     "cytoscape-dagre": "4.1.0",
     "dagre": "0.8.5",
-    "datatables.net": "3.1.6",
-    "datatables.net-bs5": "3.1.6",
-    "datatables.net-dt": "3.1.6",
+    "datatables.net": "3.1.8",
+    "datatables.net-bs5": "3.1.8",
+    "datatables.net-dt": "3.1.8",
     "domurl": "2.3.4",
     "esprima": "4.0.1",
     "jquery": "4.1.0",
     "jquery-blockui": "2.7.0",
     "js-cookie": "3.0.8",
-    "js-yaml": "5.5.0",
+    "js-yaml": "5.6.2",
     "moment": "2.31.0",
     "mustache": "4.2.0",
     "typeahead.js": "0.11.1",
-    "vis-data": "8.0.6",
-    "vis-network": "10.1.5"
+    "vis-data": "8.0.8",
+    "vis-network": "10.3.18"
   },
   "devDependencies": {
     "css-loader": "^7.1.5",
     "css-minimizer-webpack-plugin": "^8.0.0",
-    "cypress": "^16.4.0",
+    "cypress": "^16.7.0",
     "express": "^5.3.0",
     "mini-css-extract-plugin": "^2.10.2",
     "start-server-and-test": "^3.0.13",
     "terser-webpack-plugin": "^5.6.1",
-    "webpack": "^5.113.0",
-    "webpack-cli": "^7.3.1"
+    "webpack": "^5.114.5",
+    "webpack-cli": "^8.0.0"
   },
   "overrides": {
     "uuid": "13.0.1"

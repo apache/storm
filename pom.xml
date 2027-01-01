@@ -76,11 +76,11 @@
         <rewrite-maven-plugin.version>6.46.1</rewrite-maven-plugin.version>
         <rewrite-static-analysis.version>2.41.1</rewrite-static-analysis.version>
         <gmavenplus.version>5.1.0</gmavenplus.version>
-        <groovy.version>6.0.1</groovy.version>
+        <groovy.version>6.0.2</groovy.version>
         <!-- Used by both the checkstyle check and checkstyle-autofix.groovy. If you change this, you should
         also update the storm_checkstyle.xml file to be based on the google_checks.xml from the version
         of checkstyle you are choosing. -->
-        <checkstyle.version>14.4.0</checkstyle.version>
+        <checkstyle.version>14.6.0</checkstyle.version>
         <!-- check-unshaded-imports runs only in modules that set this to validate and set unshaded.illegalPkgs. -->
         <unshaded.check.phase>none</unshaded.check.phase>
         <maven.javadoc.failOnError>false</maven.javadoc.failOnError>
@@ -96,7 +96,7 @@
 
         <!-- dependency versions -->
         <commons-compress.version>1.28.0</commons-compress.version>
-        <zstd-jni.version>1.6.0-1</zstd-jni.version>
+        <zstd-jni.version>1.6.0-3</zstd-jni.version>
         <commons-io.version>2.22.0</commons-io.version>
         <commons-lang3.version>3.22.0</commons-lang3.version>
         <commons-exec.version>1.6.0</commons-exec.version>
@@ -106,7 +106,7 @@
         <commons-text.version>1.15.0</commons-text.version>
         <commons-cli.version>1.11.0</commons-cli.version>
         <curator.version>5.9.0</curator.version>
-        <jetty.version>12.1.15</jetty.version>
+        <jetty.version>12.1.16</jetty.version>
         <snakeyaml.version>2.7</snakeyaml.version>
         <httpclient.version>4.5.14</httpclient.version>
         <httpclient.core.version>4.4.16</httpclient.core.version>
@@ -121,15 +121,15 @@
              and dedup-libs.py refuses to assemble the tarball. -->
         <jspecify.version>1.0.1</jspecify.version>
         <auto-service.version>1.1.1</auto-service.version>
-        <netty-tcnative.version>2.0.86.Final</netty-tcnative.version>
-        <netty.version>4.2.21.Final</netty.version>
+        <netty-tcnative.version>2.0.87.Final</netty-tcnative.version>
+        <netty.version>4.2.22.Final</netty.version>
         <sysout-over-slf4j.version>1.0.2</sysout-over-slf4j.version>
         <log4j.version>2.26.1</log4j.version>
         <slf4j.version>2.0.20</slf4j.version>
         <metrics.version>4.2.40</metrics.version>
         <mockito.version>5.25.0</mockito.version>
         <zookeeper.version>3.10.0</zookeeper.version>
-        <snappy.version>1.1.10.12</snappy.version>
+        <snappy.version>1.1.10.13</snappy.version>
         <jline.version>2.14.6</jline.version>
         <hikari.version>7.1.0</hikari.version>
         <hadoop.version>3.5.0</hadoop.version>
@@ -142,33 +142,33 @@
         <jakarta.servlet.version>6.1.0</jakarta.servlet.version>
         <thrift.version>0.25.0</thrift.version>
         <junit.jupiter.version>6.1.3</junit.jupiter.version>
-        <surefire.version>3.6.1</surefire.version>
-        <awaitility.version>4.4.0</awaitility.version>
+        <surefire.version>3.7.0</surefire.version>
+        <awaitility.version>4.4.1</awaitility.version>
         <hdrhistogram.version>2.2.2</hdrhistogram.version>
         <hamcrest.version>3.0</hamcrest.version>
         <jedis.version>8.1.0</jedis.version>
-        <activemq.version>6.4.0</activemq.version>
+        <activemq.version>6.4.1</activemq.version>
         <commons-logging.version>1.4.0</commons-logging.version>
 
-        <jackson.version>2.22.4</jackson.version>
-        <jackson.databind.version>2.23.0</jackson.databind.version>
+        <jackson.version>2.23.1</jackson.version>
+        <jackson.databind.version>2.23.1</jackson.databind.version>
         <storm.kafka.client.version>4.4.0</storm.kafka.client.version>
         <testcontainers.version>1.21.4</testcontainers.version>
 
         <java.unit.test.exclude.groups>PerformanceTest</java.unit.test.exclude.groups>
         <skipITs>true</skipITs>
 
-        <maven-resolver.version>2.0.26</maven-resolver.version>
-        <maven.version>3.10.2</maven.version>
+        <maven-resolver.version>2.0.27</maven-resolver.version>
+        <maven.version>3.10.3</maven.version>
         <jersey.version>3.1.11</jersey.version>
         <dropwizard.version>5.0.2</dropwizard.version>
         <j2html.version>1.6.0</j2html.version>
         <caffeine.version>3.3.1</caffeine.version>
-        <jakarta-jaxb-version>4.0.5</jakarta-jaxb-version>
+        <jakarta-jaxb-version>4.0.6</jakarta-jaxb-version>
         <jakarta-activation-version>2.0.1</jakarta-activation-version>
         <jakarta-jaxws-version>4.0.0</jakarta-jaxws-version>
         <jaxb-version>2.3.1</jaxb-version>
-        <rocksdb-jni-version>11.8.1</rocksdb-jni-version>
+        <rocksdb-jni-version>11.14.0</rocksdb-jni-version>
         <json-smart.version>2.6.1</json-smart.version>
         <byte-buddy.version>1.18.17</byte-buddy.version>
         <gson.version>2.15.0</gson.version>
@@ -176,7 +176,7 @@
         <!-- see intellij profile below... This fixes an annoyance with intellij -->
         <provided.scope>provided</provided.scope>
         <asm.version>9.11.1</asm.version>
-        <error_prone_annotations.version>2.53.0</error_prone_annotations.version>
+        <error_prone_annotations.version>2.54.0</error_prone_annotations.version>
         <bouncycastle.version>1.87</bouncycastle.version>
     </properties>
 
@@ -1386,17 +1386,17 @@
                 <plugin>
                     <groupId>org.codehaus.mojo</groupId>
                     <artifactId>exec-maven-plugin</artifactId>
-                    <version>3.7.0</version>
+                    <version>3.8.0</version>
                 </plugin>
                 <plugin>
                     <groupId>io.github.git-commit-id</groupId>
                     <artifactId>git-commit-id-maven-plugin</artifactId>
-                    <version>10.0.1</version>
+                    <version>10.1.1</version>
                 </plugin>
                 <plugin>
                     <groupId>org.codehaus.mojo</groupId>
                     <artifactId>license-maven-plugin</artifactId>
-                    <version>2.10.0</version>
+                    <version>2.11.0</version>
                     <configuration>
                         <useMissingFile>true</useMissingFile>
                         <failOnMissing>true</failOnMissing>
@@ -1595,7 +1595,7 @@
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-surefire-report-plugin</artifactId>
-                <version>3.6.1</version>
+                <version>3.7.0</version>
                 <configuration>
                     <reportsDirectories>
                         <file>${project.build.directory}/test-reports</file>
@@ -1606,7 +1606,7 @@
             <plugin>
                 <groupId>org.codehaus.mojo</groupId>
                 <artifactId>taglist-maven-plugin</artifactId>
-                <version>3.3.0</version>
+                <version>3.3.1</version>
                 <configuration>
                     <tagListOptions>
                         <tagClasses>
