@@ -19,18 +19,11 @@ updates:
 
   # --- default branch (master) ---
   - package-ecosystem: maven
-    directory: "/examples"
-    schedule:
-      interval: monthly
-      time: '04:00'
-    open-pull-requests-limit: 20
-
-  - package-ecosystem: maven
     directory: "/"
     schedule:
       interval: monthly
       time: '04:00'
-    open-pull-requests-limit: 20
+    open-pull-requests-limit: 40
 
   - package-ecosystem: npm
     directory: "/storm-webapp"
