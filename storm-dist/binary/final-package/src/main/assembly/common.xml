@@ -113,8 +113,8 @@
         <!-- EXTERNAL -->
         <!-- only include the README file -->
         <fileSet>
-            <directory>${project.basedir}/../../../external/storm-kinesis</directory>
-            <outputDirectory>external/storm-kinesis</outputDirectory>
+            <directory>${project.basedir}/../../../external/storm-blobstore-migration</directory>
+            <outputDirectory>external/storm-blobstore-migration</outputDirectory>
             <includes>
                 <include>README.*</include>
             </includes>
@@ -141,44 +141,8 @@
             </includes>
         </fileSet>
         <fileSet>
-            <directory>${project.basedir}/../../../external/storm-eventhubs</directory>
-            <outputDirectory>external/storm-eventhubs</outputDirectory>
-            <includes>
-                <include>README.*</include>
-            </includes>
-        </fileSet>
-
-        <fileSet>
-            <directory>${project.basedir}/../../../external/flux</directory>
-            <outputDirectory>external/flux</outputDirectory>
-            <includes>
-                <include>README.*</include>
-            </includes>
-        </fileSet>
-        <fileSet>
             <directory>${project.basedir}/../../../external/storm-redis</directory>
             <outputDirectory>external/storm-redis</outputDirectory>
-            <includes>
-                <include>README.*</include>
-            </includes>
-        </fileSet>
-        <fileSet>
-            <directory>${project.basedir}/../../../external/storm-solr</directory>
-            <outputDirectory>external/storm-solr</outputDirectory>
-            <includes>
-                <include>README.*</include>
-            </includes>
-        </fileSet>
-        <fileSet>
-            <directory>${project.basedir}/../../../external/storm-mqtt</directory>
-            <outputDirectory>external/storm-mqtt</outputDirectory>
-            <includes>
-                <include>README.*</include>
-            </includes>
-        </fileSet>
-        <fileSet>
-            <directory>${project.basedir}/../../../external/storm-mongodb</directory>
-            <outputDirectory>external/storm-mongodb</outputDirectory>
             <includes>
                 <include>README.*</include>
             </includes>
@@ -191,6 +155,20 @@
             </includes>
         </fileSet>
         <fileSet>
+            <directory>${project.basedir}/../../../external/storm-kafka-migration</directory>
+            <outputDirectory>external/storm-kafka-migration</outputDirectory>
+            <includes>
+                <include>README.*</include>
+            </includes>
+        </fileSet>
+        <fileSet>
+            <directory>${project.basedir}/../../../external/storm-metrics-prometheus</directory>
+            <outputDirectory>external/storm-metrics-prometheus</outputDirectory>
+            <includes>
+                <include>README.*</include>
+            </includes>
+        </fileSet>
+        <fileSet>
             <directory>${project.basedir}/../../../external/storm-opentelemetry</directory>
             <outputDirectory>external/storm-opentelemetry</outputDirectory>
             <includes>
@@ -198,36 +176,8 @@
             </includes>
         </fileSet>
         <fileSet>
-            <directory>${project.basedir}/../../../external/storm-opentsdb</directory>
-            <outputDirectory>external/storm-opentsdb</outputDirectory>
-            <includes>
-                <include>README.*</include>
-            </includes>
-        </fileSet>
-        <fileSet>
-            <directory>${project.basedir}/../../../external/storm-druid</directory>
-            <outputDirectory>external/storm-druid</outputDirectory>
-            <includes>
-                <include>README.*</include>
-            </includes>
-        </fileSet>
-        <fileSet>
             <directory>${project.basedir}/../../../external/storm-jms</directory>
             <outputDirectory>external/storm-jms</outputDirectory>
-            <includes>
-                <include>README.*</include>
-            </includes>
-        </fileSet>
-        <fileSet>
-            <directory>${project.basedir}/../../../external/storm-pmml</directory>
-            <outputDirectory>external/storm-pmml</outputDirectory>
-            <includes>
-                <include>README.*</include>
-            </includes>
-        </fileSet>
-        <fileSet>
-            <directory>${project.basedir}/../../../external/storm-rocketmq</directory>
-            <outputDirectory>external/storm-rocketmq</outputDirectory>
             <includes>
                 <include>README.*</include>
             </includes>
