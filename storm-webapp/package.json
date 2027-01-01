@@ -40,7 +40,7 @@
     "start-server-and-test": "^3.0.13",
     "terser-webpack-plugin": "^5.6.1",
     "webpack": "^5.113.0",
-    "webpack-cli": "^7.3.1"
+    "webpack-cli": "^8.0.0"
   },
   "overrides": {
     "uuid": "13.0.1"
