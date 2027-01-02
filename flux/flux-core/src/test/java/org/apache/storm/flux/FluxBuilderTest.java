@@ -18,6 +18,7 @@
 package org.apache.storm.flux;
 
 import java.util.HashMap;
+import java.util.Locale;
 import java.util.Map;
 
 import org.apache.storm.Config;
@@ -57,5 +58,17 @@ public class FluxBuilderTest {
         topologyDef.setConfig(config);
 
         assertThrows(IllegalArgumentException.class, () -> FluxBuilder.buildConfig(topologyDef));
+    }
+
+    @Test
+    public void testSetterNameDoesNotDependOnDefaultLocale() {
+        Locale defaultLocale = Locale.getDefault();
+        try {
+            // in the Turkish locale, "i".toUpperCase() is "\u0130", not "I"
+            Locale.setDefault(Locale.forLanguageTag("tr-TR"));
+            assertEquals("setId", FluxBuilder.toSetterName("id"));
+        } finally {
+            Locale.setDefault(defaultLocale);
+        }
     }
 }
