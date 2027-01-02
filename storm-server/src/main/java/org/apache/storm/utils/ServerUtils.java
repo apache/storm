@@ -49,6 +49,7 @@ import java.util.Enumeration;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
@@ -572,7 +573,7 @@ public class ServerUtils {
     }
 
     public static void unpack(File localrsrc, File dst, boolean symLinksDisabled) throws IOException {
-        String lowerDst = localrsrc.getName().toLowerCase();
+        String lowerDst = localrsrc.getName().toLowerCase(Locale.ROOT);
         if (lowerDst.endsWith(".jar")
                 || lowerDst.endsWith("_jar")) {
             unJar(localrsrc, dst);

@@ -20,6 +20,7 @@ package org.apache.storm.blobstore;
 
 import java.io.IOException;
 import java.io.InputStream;
+import java.util.Locale;
 import java.util.Map;
 
 import javax.security.auth.Subject;
@@ -118,9 +119,9 @@ public class MigrateBlobs {
         
         
         System.out.println("Going to delete everything in HDFS, then copy all local blobs to HDFS. Continue? [Y/n]");
-        String resp = System.console().readLine().toLowerCase().trim();
+        String resp = System.console().readLine().toLowerCase(Locale.ROOT).trim();
         if (!(resp.equals("y") || resp.equals(""))) {
-            System.out.println("Not copying blobs. Exiting. [" + resp.toLowerCase().trim() + "]");
+            System.out.println("Not copying blobs. Exiting. [" + resp.toLowerCase(Locale.ROOT).trim() + "]");
             System.exit(1);
         }
         

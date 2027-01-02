@@ -30,6 +30,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Enumeration;
 import java.util.List;
+import java.util.Locale;
 import java.util.Properties;
 import java.util.jar.JarFile;
 import java.util.stream.Stream;
@@ -144,8 +145,8 @@ public final class VersionInfo {
                                 e);
                     }
                 }
-            } else if (part.toLowerCase().endsWith(".jar")
-                    || part.toLowerCase().endsWith(".zip")) {
+            } else if (part.toLowerCase(Locale.ROOT).endsWith(".jar")
+                    || part.toLowerCase(Locale.ROOT).endsWith(".zip")) {
                 // Treat it like a jar
                 try (JarFile jf = new JarFile(p.toFile())) {
                     Enumeration<? extends ZipEntry> zipEnums = jf.entries();

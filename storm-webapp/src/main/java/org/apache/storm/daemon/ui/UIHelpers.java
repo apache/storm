@@ -34,6 +34,7 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedList;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.NavigableMap;
 import java.util.Objects;
@@ -2158,7 +2159,7 @@ public class UIHelpers {
         result.put("topologyStatus", componentPageInfo.get_topology_status());
         result.put("encodedTopologyId", Utils.urlEncodeUtf8(id));
         result.put("window", window);
-        result.put("componentType", componentPageInfo.get_component_type().toString().toLowerCase());
+        result.put("componentType", componentPageInfo.get_component_type().toString().toLowerCase(Locale.ROOT));
         result.put("windowHint", getWindowHint(window));
         result.put("debug", componentPageInfo.is_set_debug_options() && componentPageInfo.get_debug_options().is_enable());
         double samplingPct = 10;

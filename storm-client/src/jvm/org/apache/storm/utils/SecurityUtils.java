@@ -12,6 +12,8 @@
 
 package org.apache.storm.utils;
 
+import java.util.Locale;
+
 public class SecurityUtils {
 
     /**
@@ -27,7 +29,7 @@ public class SecurityUtils {
             return null;
         }
 
-        path = path.toLowerCase();
+        path = path.toLowerCase(Locale.ROOT);
         if (path.endsWith(".p12") || path.endsWith(".pkcs12") || path.endsWith(".pfx")) {
             return "PKCS12";
         } else if (path.endsWith(".jks")) {

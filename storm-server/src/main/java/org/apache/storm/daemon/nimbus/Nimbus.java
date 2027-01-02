@@ -51,6 +51,7 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Iterator;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Map.Entry;
 import java.util.NavigableMap;
@@ -1150,7 +1151,7 @@ public class Nimbus implements Iface, Shutdownable, DaemonCommon {
         if (base != null) {
             TopologyStatus status = base.get_status();
             if (status != null) {
-                ret = status.name().toUpperCase();
+                ret = status.name().toUpperCase(Locale.ROOT);
             }
         }
         return ret;

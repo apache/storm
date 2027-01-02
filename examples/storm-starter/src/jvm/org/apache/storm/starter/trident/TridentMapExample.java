@@ -14,6 +14,7 @@ package org.apache.storm.starter.trident;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import org.apache.storm.Config;
 import org.apache.storm.StormSubmitter;
 import org.apache.storm.generated.StormTopology;
@@ -44,7 +45,7 @@ public class TridentMapExample {
     private static MapFunction toUpper = new MapFunction() {
         @Override
         public Values execute(TridentTuple input) {
-            return new Values(input.getStringByField("word").toUpperCase());
+            return new Values(input.getStringByField("word").toUpperCase(Locale.ROOT));
         }
     };
 

@@ -58,6 +58,7 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Iterator;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Map.Entry;
 import java.util.NavigableMap;
@@ -1344,7 +1345,7 @@ public class Utils {
                 Matcher m = optsPattern.matcher(option);
                 while (m.find()) {
                     long value = Long.parseLong(m.group(1));
-                    char unitChar = m.group(2).toLowerCase().charAt(0);
+                    char unitChar = m.group(2).toLowerCase(Locale.ROOT).charAt(0);
                     int unit;
                     switch (unitChar) {
                         case 'k':
