@@ -15,11 +15,12 @@
 package org.apache.storm.utils;
 
 import java.util.EnumMap;
+import java.util.Locale;
 import java.util.function.Function;
 
 public class EnumUtil {
     public static String toMetricName(Enum type) {
-        return type.name().toLowerCase().replace('_', '-');
+        return type.name().toLowerCase(Locale.ROOT).replace('_', '-');
     }
 
     /**
