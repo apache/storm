@@ -724,6 +724,15 @@ public class Config extends HashMap<String, Object> {
     @IsPositiveNumber
     public static final String TOPOLOGY_STATS_SAMPLE_RATE = "topology.stats.sample.rate";
     /**
+     * How often, in whole seconds, a sampled tuple may trigger a recalculation of a bolt executor's
+     * __capacity metric. The metric is not updated while no tuples are processed. If set to 0, every
+     * sampled tuple triggers a recalculation, which is expensive at high throughput.
+     */
+    @IsInteger
+    @IsPositiveNumber(includeZero = true)
+    public static final String TOPOLOGY_STATS_CAPACITY_UPDATE_INTERVAL_SECS =
+        "topology.stats.capacity.update.interval.secs";
+    /**
      * Enabling jitter streaming calculation (RFC 1889 §A.8).
      *
      * @see <a href="https://www.rfc-editor.org/rfc/rfc1889#appendix-A.8">RFC 1889 §A.8</a>
