@@ -13,6 +13,7 @@
 package org.apache.storm.container.cgroup.core;
 
 import java.io.IOException;
+import java.util.Locale;
 import org.apache.storm.container.cgroup.CgroupUtils;
 import org.apache.storm.container.cgroup.SubSystemType;
 
@@ -38,7 +39,7 @@ public class FreezerCore implements CgroupCore {
 
     public void setState(State state) throws IOException {
         CgroupUtils.writeFileByLine(CgroupUtils.getDir(this.dir, FREEZER_STATE), state.name()
-                .toUpperCase());
+                .toUpperCase(Locale.ROOT));
     }
 
     public enum State {

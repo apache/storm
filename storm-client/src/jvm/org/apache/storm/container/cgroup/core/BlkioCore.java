@@ -15,6 +15,7 @@ package org.apache.storm.container.cgroup.core;
 import java.io.IOException;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import org.apache.storm.container.cgroup.CgroupUtils;
 import org.apache.storm.container.cgroup.Device;
@@ -227,7 +228,7 @@ public class BlkioCore implements CgroupCore {
 
         public static RecordType getType(String type) {
             try {
-                return RecordType.valueOf(type.toLowerCase());
+                return RecordType.valueOf(type.toLowerCase(Locale.ROOT));
             } catch (Exception e) {
                 return null;
             }

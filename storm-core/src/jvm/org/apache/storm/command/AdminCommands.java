@@ -25,6 +25,7 @@ import java.util.Arrays;
 import java.util.Collection;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import org.apache.commons.io.FileUtils;
@@ -335,7 +336,7 @@ public class AdminCommands {
             help("Missing command.", System.err);
             System.exit(1);
         }
-        String commandName = args[0].toLowerCase();
+        String commandName = args[0].toLowerCase(Locale.ROOT);
         String[] newArgs = Arrays.copyOfRange(args, 1, args.length);
         AdminCommand command = COMMANDS.get(commandName);
         if (command == null) {

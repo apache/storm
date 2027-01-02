@@ -34,6 +34,7 @@ import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.LinkedList;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
@@ -512,7 +513,7 @@ public class LoadMetricsServer extends HttpForwardingMetricsServer {
         ColumnsFileReporter(String path, Map<String, String> query, Map<String, MetricExtractor> extractorsMap,
                                    String defaultPreceision) throws FileNotFoundException {
             super(path, query, extractorsMap);
-            targetUnit = UNIT_MAP.get(query.getOrDefault("time", "MILLISECONDS").toUpperCase());
+            targetUnit = UNIT_MAP.get(query.getOrDefault("time", "MILLISECONDS").toUpperCase(Locale.ROOT));
             if (targetUnit == null) {
                 throw new IllegalArgumentException(query.get("time") + " is not a supported time unit");
             }
@@ -711,7 +712,7 @@ public class LoadMetricsServer extends HttpForwardingMetricsServer {
             throws FileNotFoundException {
             super(path, query, allExtractors);
             if (query.containsKey("time")) {
-                targetUnitOverride = UNIT_MAP.get(query.get("time").toUpperCase());
+                targetUnitOverride = UNIT_MAP.get(query.get("time").toUpperCase(Locale.ROOT));
                 if (targetUnitOverride == null) {
                     throw new IllegalArgumentException(query.get("time") + " is not a supported time unit");
                 }
@@ -843,7 +844,7 @@ public class LoadMetricsServer extends HttpForwardingMetricsServer {
                         query.put(key, value);
                     }
                 }
-                type = type.toUpperCase();
+                type = type.toUpperCase(Locale.ROOT);
                 switch (type) {
                     case "FIXED":
                         reporters.add(new FixedWidthReporter(path, query, allExtractors));

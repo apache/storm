@@ -38,6 +38,7 @@ import java.util.Arrays;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -178,7 +179,7 @@ public class LocalizedResource extends LocallyCachedBlob {
         }
         try (Stream<Path> stream = Files.list(dir)) {
             return stream.map((p) -> p.getFileName().toString())
-                    .filter((name) -> name.toLowerCase().endsWith(CURRENT_BLOB_SUFFIX))
+                    .filter((name) -> name.toLowerCase(Locale.ROOT).endsWith(CURRENT_BLOB_SUFFIX))
                     .map((key) -> {
                         int p = key.lastIndexOf('.');
                         if (p > 0) {

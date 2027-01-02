@@ -18,6 +18,7 @@ import java.util.Arrays;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import javax.security.auth.Subject;
@@ -305,7 +306,7 @@ public class AclEnforcement {
         Map<String, Object> conf = ConfigUtils.readStormConfig();
         boolean fixUp = false;
         for (String arg : args) {
-            String a = arg.toLowerCase();
+            String a = arg.toLowerCase(Locale.ROOT);
             if ("-f".equals(a) || "--fixup".equals(a)) {
                 fixUp = true;
             } else {

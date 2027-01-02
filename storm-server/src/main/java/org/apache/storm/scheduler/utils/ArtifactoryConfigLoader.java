@@ -19,6 +19,7 @@ import java.net.URI;
 import java.net.URISyntaxException;
 import java.util.Collections;
 import java.util.Comparator;
+import java.util.Locale;
 import java.util.Map;
 import net.minidev.json.JSONArray;
 import net.minidev.json.JSONObject;
@@ -304,7 +305,7 @@ public class ArtifactoryConfigLoader implements IConfigLoader {
         String host = uri.getHost();
         Integer port = uri.getPort();
         String location = uri.getPath();
-        if (location.toLowerCase().startsWith(baseDirectory.toLowerCase())) {
+        if (location.toLowerCase(Locale.ROOT).startsWith(baseDirectory.toLowerCase(Locale.ROOT))) {
             location = location.substring(baseDirectory.length());
         }
 
