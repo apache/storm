@@ -320,11 +320,27 @@ public class StormMetricRegistry implements MetricRegistryProvider {
     }
 
     public void deregister(Set<Metric> toRemove) {
+        if (toRemove == null || toRemove.isEmpty()) {
+            return;
+        }
         MetricFilter metricFilter = new RemoveMetricFilter(toRemove);
         for (TaskMetricRepo taskMetricRepo : taskMetrics.values()) {
             taskMetricRepo.degister(metricFilter);
         }
+        removeFromTaskIdMapping(metricFilter, taskIdGauges);
+        removeFromTaskIdMapping(metricFilter, taskIdMeters);
+        removeFromTaskIdMapping(metricFilter, taskIdCounters);
+        removeFromTaskIdMapping(metricFilter, taskIdTimers);
+        removeFromTaskIdMapping(metricFilter, taskIdHistograms);
         registry.removeMatching(metricFilter);
+    }
+
+    private static <T extends Metric> void removeFromTaskIdMapping(
+            MetricFilter metricFilter, ConcurrentMap<Integer, Map<String, T>> taskIdMetrics) {
+        for (Map<String, T> metrics : taskIdMetrics.values()) {
+            metrics.entrySet().removeIf(
+                    entry -> metricFilter.matches(entry.getKey(), entry.getValue()));
+        }
     }
 
     private <T extends Metric> Map<String, T> getMetricNameMap(int taskId, Map<Integer, Map<String,
