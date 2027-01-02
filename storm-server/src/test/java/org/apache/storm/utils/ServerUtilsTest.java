@@ -43,9 +43,12 @@ import java.util.Arrays;
 import java.util.Collection;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Set;
 import java.util.stream.Stream;
+import java.util.zip.ZipEntry;
 import java.util.zip.ZipFile;
+import java.util.zip.ZipOutputStream;
 import org.apache.commons.io.FileUtils;
 import org.apache.commons.lang3.RandomStringUtils;
 import org.apache.commons.lang3.StringUtils;
@@ -468,5 +471,25 @@ public class ServerUtilsTest {
             FileUtils.deleteDirectory(src.toFile());
             FileUtils.deleteDirectory(out.toFile());
         }
+    }
+
+    @Test
+    public void testUnpackDoesNotDependOnDefaultLocale(@TempDir Path tempDir) throws Exception {
+        Path archive = tempDir.resolve("X.ZIP");
+        try (ZipOutputStream out = new ZipOutputStream(Files.newOutputStream(archive))) {
+            out.putNextEntry(new ZipEntry("file.txt"));
+            out.closeEntry();
+        }
+        Path dest = tempDir.resolve("dest");
+
+        Locale defaultLocale = Locale.getDefault();
+
+        try {
+            Locale.setDefault(Locale.forLanguageTag("tr-TR"));
+            ServerUtils.unpack(archive.toFile(), dest.toFile(), false);
+        } finally {
+            Locale.setDefault(defaultLocale);
+        }
+        assertTrue(Files.exists(dest.resolve("file.txt")));
     }
 }
